@@ -2,6 +2,7 @@
   "name": "frank-trade-deriv-demo-bot",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Demo-only Deriv Options dashboard",
   "scripts": {
     "dev": "vercel dev"
