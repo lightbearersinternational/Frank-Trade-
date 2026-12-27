@@ -95,7 +95,8 @@ function analyseMarket(m){
  const bullish=e9>e21&&h9>h21&&e9>e9prev&&px>e9&&r>=53&&r<=66&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3;
  const bearish=e9<e21&&h9<h21&&e9<e9prev&&px<e9&&r>=34&&r<=47&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3;
  let score=0,reasons=[];
- if(e9!==null&&e21!==null&&((bullish&&e9>e21)||(bearish&&e9<e21))){score+=20;reasons.push("1m EMA trend aligned")}\n if((bullish&&h9>h21)||(bearish&&h9<h21)){score+=25;reasons.push("5m higher-timeframe trend aligned")}
+ if(e9!==null&&e21!==null&&((bullish&&e9>e21)||(bearish&&e9<e21))){score+=20;reasons.push("1m EMA trend aligned")}
+ if((bullish&&h9>h21)||(bearish&&h9<h21)){score+=25;reasons.push("5m higher-timeframe trend aligned")}
  if((bullish&&e9>e9prev)||(bearish&&e9<e9prev)){score+=15;reasons.push("EMA slope confirms direction")}
  if((bullish&&r>=52&&r<=68)||(bearish&&r>=32&&r<=48)){score+=15;reasons.push("RSI momentum in directional zone")}
  if((bullish&&px>e9)||(bearish&&px<e9)){score+=10;reasons.push("Price confirms fast EMA")}
@@ -175,7 +176,8 @@ function startScanner(){
     const m={symbol:sym,name:x.underlying_symbol_name||x.display_name||sym,pip:x.pip_size||x.pip||2,ticks:[],candles:[],lastPrice:null,contracts:null};
     scanMarkets.set(sym,m);
     scanSend({contracts_for:sym});
-    scanSend({ticks_history:sym,count:120,end:"latest",style:"candles",granularity:60});\n    scanSend({ticks_history:sym,count:100,end:"latest",style:"candles",granularity:300});
+    scanSend({ticks_history:sym,count:120,end:"latest",style:"candles",granularity:60});
+    scanSend({ticks_history:sym,count:100,end:"latest",style:"candles",granularity:300});
     scanSend({ticks:sym,subscribe:1});
    });
    $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Loading 1-minute candles and checking contracts…";scanRender();
