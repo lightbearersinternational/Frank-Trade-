@@ -18,13 +18,13 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <body><main>
 <header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div></header>
 <h1>Deriv Options Dashboard</h1><p class="sub">Synthetic markets · 5-minute contracts · Demo-first testing</p>
-<div class="notice"><b>Automatic demo execution is enabled on the secure server.</b> The server worker scans synthetic markets and can place Deriv demo contracts when the strict entry rules pass. This dashboard's browser connection is for viewing account activity; it does not itself place orders. Maximum 3 simultaneous open trades, $1 stake each, 5-minute duration. Real accounts are rejected by the server.</div>
+<div class="notice"><b>SERVER AUTO-TRADING: ENABLED (DEMO ONLY).</b> The server worker scans synthetic markets and can place Deriv demo contracts when the strict entry rules pass. This dashboard's browser connection is for viewing account activity; it does not itself place orders. Maximum 3 simultaneous open trades, $1 stake each, 5-minute duration. Real accounts are rejected by the server. If this page says “Execution is disabled by default”, you are viewing an outdated page; reload the dashboard.</div>
 <section class="grid">
 <div class="card"><div class="label">CONNECTION</div><div class="value" id="connection">Not connected</div><div class="status"><span class="dot" id="dot"></span><span id="detail">Waiting for secure server setup</span></div></div>
 <div class="card"><div class="label">VERIFIED DEMO BALANCE</div><div class="value" id="balance">—</div><div class="small" id="currency">Only shown after Deriv verification</div></div>
 <div class="card"><div class="label">MARKET TYPE</div><div class="value">Synthetic</div><div class="small">Underlying will be selected from Deriv's available contracts.</div></div>
 <div class="card"><div class="label">CONTRACT DURATION</div><div class="value">5 minutes</div><div class="small">Initial test configuration</div></div>
-<div class="card wide"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Automatic demo reconnection is enabled when this page opens.</div><button id="check" class="secondary" onclick="checkAccount()">Reconnect / refresh account</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button></div>
+<div class="card wide"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Automatic demo reconnection is enabled when this page opens.</div><button id="check" class="secondary" onclick="checkAccount()">Reconnect / refresh account</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button><button id="enableAlerts" onclick="enableTradeAlerts()">Enable trade sound & notifications</button><div class="small" id="alertStatus">Trade alerts are off until enabled on this device.</div></div>
 
 <div class="card wide">
  <div class="scanhead"><div><div class="label">AI MARKET SCANNER</div><div class="value" style="font-size:21px">Synthetic indices · read-only</div><div class="small">Live market data, contract availability and transparent trend measurements.</div></div><span class="pill">NO ORDERS</span></div>
@@ -64,9 +64,43 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 </main>
 <script>
 let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;let activityRefreshTimer=null;
+let tradeAlertsEnabled=false,audioContext=null,seenOpenContracts=new Set(),seenClosedContracts=new Set(),openSnapshotReady=false,closedSnapshotReady=false;
 const $=id=>document.getElementById(id);
 function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+"\n"+$("log").textContent}
 function setStatus(ok,title,detail){$("connection").textContent=title;$("detail").textContent=detail;$("dot").className="dot "+(ok?"ok":"bad")}
+function playTradeAlert(){
+ if(!tradeAlertsEnabled)return;
+ try{if(audioContext&&audioContext.state==="suspended")audioContext.resume();if(audioContext){const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type="sine";osc.frequency.value=880;gain.gain.setValueAtTime(0.0001,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(0.18,audioContext.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,audioContext.currentTime+0.45);osc.connect(gain);gain.connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+0.46)}}catch(e){log("Sound alert unavailable on this browser")}
+}
+function sendTradeNotification(title,body){
+ if(!tradeAlertsEnabled)return;
+ playTradeAlert();
+ if("Notification" in window&&Notification.permission==="granted"){try{new Notification(title,{body,tag:"frank-trade-"+Date.now()})}catch(e){log("Browser notification unavailable")}}
+}
+async function enableTradeAlerts(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(AC){audioContext=new AC();await audioContext.resume()}
+  let permission="unsupported";
+  if("Notification" in window){permission=Notification.permission;if(permission==="default")permission=await Notification.requestPermission()}
+  tradeAlertsEnabled=true;
+  $("alertStatus").textContent="Alerts enabled on this device. Keep this dashboard open and connected to hear trade alerts.";
+  $("enableAlerts").textContent="Trade alerts enabled";
+  playTradeAlert();
+  log("Trade alerts enabled on this device.");
+  if(permission!=="granted")$("alertStatus").textContent="Sound enabled where supported. Browser notifications are "+permission+"; allow notifications in browser settings if desired.";
+ }catch(e){$("alertStatus").textContent="Could not enable alerts: "+e.message;log("Alert setup failed: "+e.message)}
+}
+function detectNewOpenContracts(contracts){
+ const ids=new Set((contracts||[]).map(c=>String(c.contract_id||"")).filter(Boolean));
+ if(openSnapshotReady){for(const c of contracts||[]){const id=String(c.contract_id||"");if(id&&!seenOpenContracts.has(id)){sendTradeNotification("Frank Trade: contract opened",(c.underlying_symbol||c.symbol||"Deriv market")+" · "+(c.contract_type||"")+" · Contract "+id);log("New Deriv contract detected: "+id)}}}
+ seenOpenContracts=ids;openSnapshotReady=true;
+}
+function detectNewClosedContracts(transactions){
+ const rows=transactions||[],ids=new Set(rows.map(t=>String(t.contract_id||"")).filter(Boolean));
+ if(closedSnapshotReady){for(const t of rows){const id=String(t.contract_id||"");if(id&&!seenClosedContracts.has(id)){const pl=Number(t.sell_price||0)-Number(t.buy_price||0);sendTradeNotification("Frank Trade: contract settled",(t.underlying_symbol||"Deriv market")+" · "+(pl>=0?"+":"")+pl.toFixed(2)+" "+(t.currency||"")+" · Contract "+id);log("New Deriv settlement detected: "+id+" · P/L "+pl.toFixed(2))}}}
+ seenClosedContracts=ids;closedSnapshotReady=true;
+}
 async function checkAccount(){
  $("check").disabled=true;$("check").textContent="Checking securely…";setStatus(false,"Checking…","Contacting secure backend");
  try{
@@ -108,7 +142,7 @@ async function connectDemo(){
  try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Demo connection failed");
  const ws=new WebSocket(d.websocket_url);demoSocket=ws;
  ws.onopen=()=>{reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}));refreshActualActivity();if(activityRefreshTimer)clearInterval(activityRefreshTimer);activityRefreshTimer=setInterval(refreshActualActivity,15000)};
- ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){renderActualOpen(msg.portfolio.contracts||[])}if(msg.msg_type==="profit_table"&&msg.profit_table){renderActualClosed(msg.profit_table.transactions||[])}}catch{}};
+ ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){const contracts=msg.portfolio.contracts||[];detectNewOpenContracts(contracts);renderActualOpen(contracts)}if(msg.msg_type==="profit_table"&&msg.profit_table){const transactions=msg.profit_table.transactions||[];detectNewClosedContracts(transactions);renderActualClosed(transactions)}}catch{}};
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
  ws.onclose=()=>{if(activityRefreshTimer){clearInterval(activityRefreshTimer);activityRefreshTimer=null}if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
