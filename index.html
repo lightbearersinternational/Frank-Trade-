@@ -61,6 +61,22 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
  <div class="label" style="margin-top:14px">OPEN DERIV CONTRACTS</div><div class="scanlist" id="actualOpenContracts"><div class="symbol small">Waiting for authenticated account data.</div></div>
  <div class="label" style="margin-top:14px">CLOSED DERIV CONTRACTS · ACTUAL RESULTS</div><div class="scanlist" id="actualClosedContracts"><div class="symbol small">Waiting for Deriv profit table.</div></div>
 </div>
+
+<div class="card wide" id="fiveMinutePerformance">
+ <div class="scanhead"><div><div class="label">SERVER-VERIFIED BOT PERFORMANCE</div><div class="value" style="font-size:21px">5-minute strategy results</div><div class="small">Only Deriv-confirmed 300-second contracts recorded by the server worker are included. The 2-minute system is excluded.</div></div><span class="pill">5 MINUTES · DEMO</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div class="card"><div class="label">TOTAL CONFIRMED TRADES</div><div class="value" id="fiveTotal">—</div></div>
+  <div class="card"><div class="label">WINS</div><div class="value" id="fiveWins" style="color:var(--green)">—</div></div>
+  <div class="card"><div class="label">LOSSES</div><div class="value" id="fiveLosses" style="color:var(--red)">—</div></div>
+  <div class="card"><div class="label">OPEN TRADES</div><div class="value" id="fiveOpen">—</div></div>
+  <div class="card"><div class="label">WIN RATE · SETTLED ONLY</div><div class="value" id="fiveWinRate">—</div></div>
+  <div class="card"><div class="label">REALIZED NET P/L</div><div class="value" id="fiveNet">—</div></div>
+ </div>
+ <div class="scanhead" style="margin-top:16px"><div class="label">RECENT 5-MINUTE DERIV CONTRACTS</div><button class="secondary" id="refreshFiveStats" onclick="refreshFiveMinuteStats()" style="width:auto;margin:0">Refresh results</button></div>
+ <div class="scanlist" id="fiveTrades"><div class="symbol small">Loading server-verified trade history…</div></div>
+ <div class="scanstatus" id="fiveStatsStatus">Waiting for server performance data.</div>
+</div>
+
 <div style="display:none" aria-hidden="true">
  <div id="analysedCount">0</div><div id="candidateCount">0</div><div id="openCount">0</div><div id="closedCount">0</div><div id="paperJournal"></div>
 </div>
@@ -139,6 +155,39 @@ function renderActualClosed(transactions){
  if(!transactions.length){root.innerHTML='<div class="symbol small">No closed contracts in the latest Deriv profit-table response.</div>';return}
  root.innerHTML=transactions.map(t=>{const pl=Number(t.sell_price||0)-Number(t.buy_price||0);const when=t.sell_time?new Date(Number(t.sell_time)*1000).toLocaleString():"";return '<div class="symbol"><strong>'+escapeHtml(t.underlying_symbol||"Deriv contract")+' · '+escapeHtml(t.contract_type||"")+'</strong><div class="scanstatus">Contract ID: '+escapeHtml(t.contract_id||"")+' · '+escapeHtml(when)+'</div><div class="price">'+(pl>=0?"+":"")+pl.toFixed(2)+' '+escapeHtml(t.currency||"")+'</div><span class="tag '+(pl>=0?"up":"down")+'">DERIV CLOSED RESULT</span><div class="scanstatus">Buy '+Number(t.buy_price||0).toFixed(2)+' · Sell '+Number(t.sell_price||0).toFixed(2)+'</div></div>'}).join("");
 }
+
+async function refreshFiveMinuteStats(){
+ const status=$("fiveStatsStatus"),root=$("fiveTrades"),button=$("refreshFiveStats");
+ if(button)button.disabled=true;
+ try{
+  const response=await fetch("https://fzoxcassagaafiyiqxsi.supabase.co/functions/v1/frank-trade-stats",{method:"GET",cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"Performance data unavailable");
+  $("fiveTotal").textContent=String(data.total_trades);
+  $("fiveWins").textContent=String(data.wins);
+  $("fiveLosses").textContent=String(data.losses);
+  $("fiveOpen").textContent=String(data.open);
+  $("fiveWinRate").textContent=Number(data.win_rate).toFixed(1)+"%";
+  const net=Number(data.net_profit_loss||0);
+  $("fiveNet").textContent=(net>=0?"+":"")+net.toFixed(2)+" USD";
+  $("fiveNet").style.color=net>=0?"var(--green)":"var(--red)";
+  const trades=Array.isArray(data.trades)?data.trades:[];
+  root.innerHTML=trades.length?trades.slice(0,30).map(t=>{
+   const state=String(t.status||"UNKNOWN").toUpperCase();
+   const pl=Number(t.profit_loss||0);
+   const settled=state==="WON"||state==="LOST";
+   const result=settled?((pl>=0?"+":"")+pl.toFixed(2)+" "+escapeHtml(t.currency||"USD")):"Awaiting Deriv settlement";
+   const time=t.opened_at?new Date(t.opened_at).toLocaleString():"";
+   const cls=state==="WON"?"up":state==="LOST"?"down":"";
+   return '<div class="symbol"><strong>'+escapeHtml(t.symbol||"Synthetic market")+' · '+escapeHtml(t.contract_type||"")+'</strong><div class="scanstatus">Contract ID: '+escapeHtml(t.deriv_contract_id||"Pending")+'</div><div class="scanstatus">'+escapeHtml(time)+' · Stake '+Number(t.stake||0).toFixed(2)+' '+escapeHtml(t.currency||"USD")+'</div><div class="price">'+result+'</div><span class="tag '+cls+'">5-MINUTE · '+escapeHtml(state)+'</span></div>';
+  }).join(""):'<div class="symbol small">No Deriv-confirmed 5-minute contracts have been recorded yet.</div>';
+  status.textContent="Server updated: "+new Date(data.updated_at).toLocaleString()+". Open contracts are excluded from wins, losses, win rate and realized P/L.";
+ }catch(e){
+  status.textContent="Could not refresh 5-minute performance: "+e.message;
+  if(root&&!root.children.length)root.innerHTML='<div class="symbol small">Trade history unavailable. Retry shortly.</div>';
+ }finally{if(button)button.disabled=false}
+}
+
 
 async function connectDemo(){
  const account_id=$("accounts").value;if(!account_id)return;
@@ -271,7 +320,7 @@ function startScanner(){
  scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Reconnecting automatically…";if(autoConnectEnabled){scanReconnectTimer=setTimeout(()=>startScanner(),5000)}}};
 }
-window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);setTimeout(()=>{if(!scanRunning)startScanner()},1200)});
+window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);setTimeout(()=>{if(!scanRunning)startScanner()},1200);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000)});
 </script>
 <script>
 (()=>{
