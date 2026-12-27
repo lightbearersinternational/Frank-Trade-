@@ -35,23 +35,35 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 </div>
 \n
 <div class="card wide">
- <div class="scanhead"><div><div class="label">PRECISION-FIRST SIGNAL ENGINE</div><div class="value" style="font-size:21px">Multi-confirmation analysis</div><div class="small">Completed 1-minute candles + live tick confirmation. Weak or incomplete setups are rejected.</div></div><span class="pill">PAPER ONLY</span></div>
+ <div class="scanhead"><div><div class="label">PRECISION-FIRST SIGNAL ENGINE</div><div class="value" style="font-size:21px">Multi-confirmation analysis</div><div class="small">Completed 1-minute candles + 5-minute trend confirmation. Weak or incomplete setups are rejected.</div></div><span class="pill">ANALYSIS ONLY</span></div>
  <div class="grid" style="margin-top:12px">
-  <div class="card"><div class="label">SIGNAL POLICY</div><div class="value" style="font-size:18px">Strict / selective</div><div class="small">No signal unless minimum history, trend, momentum and volatility checks agree.</div></div>
-  <div class="card"><div class="label">SIGNAL THRESHOLD</div><div class="value" style="font-size:18px">90 / 100</div><div class="small">A research threshold, not a proven probability of winning.</div></div>
+  <div class="card"><div class="label">SIGNAL POLICY</div><div class="value" style="font-size:18px">Strict / selective</div><div class="small">Trend, momentum and candle confirmation must agree.</div></div>
+  <div class="card"><div class="label">SIGNAL THRESHOLD</div><div class="value" style="font-size:18px">90 / 100</div><div class="small">A confluence score, not a probability of winning.</div></div>
  </div>
  <div class="scanstatus" id="signalStatus">Waiting for enough completed candles to calculate indicators.</div>
- <div class="scanlist" id="signalList"><div class="symbol small">No qualified setups yet. No trade is being placed.</div></div>
- <div class="label" style="margin-top:16px">TRADE LIFECYCLE · PAPER SIMULATION ONLY</div><div class="grid" style="margin-top:10px"><div class="card"><div class="label">MARKETS ANALYSED</div><div class="value" id="analysedCount">0</div></div><div class="card"><div class="label">READY CANDIDATES</div><div class="value" id="candidateCount">0</div></div><div class="card"><div class="label">PAPER OPEN</div><div class="value" id="openCount">0</div></div><div class="card"><div class="label">CLOSED · WIN / LOSS</div><div class="value" id="closedCount">0 · 0W / 0L</div></div></div><div class="label" style="margin-top:16px">PAPER-TRADE HISTORY · 5-MINUTE OUTCOMES</div>
- <div class="scanlist" id="paperJournal"><div class="symbol small">No simulated signals recorded.</div></div>
- <div class="notice" style="margin-bottom:0">Paper results are not live trading results. A signal is only a test candidate. Automatic buying remains disabled until the strategy is tested across a meaningful sample and risk controls are independently verified.</div>
+ <div class="scanlist" id="signalList"><div class="symbol small">No qualified setups yet.</div></div>
+ <div class="notice" style="margin-bottom:0">Signals shown here are market analysis only. They are not recorded as trades and do not affect your Deriv balance.</div>
+</div>
+<div class="card wide">
+ <div class="scanhead"><div><div class="label">ACTUAL DERIV DEMO ACTIVITY</div><div class="value" style="font-size:21px">Contracts and verified outcomes</div><div class="small">Read directly from your authenticated Deriv demo account — no local paper-trade entries.</div></div><span class="pill">DERIV ACCOUNT DATA</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div class="card"><div class="label">OPEN CONTRACTS</div><div class="value" id="actualOpenCount">—</div></div>
+  <div class="card"><div class="label">CLOSED CONTRACTS LOADED</div><div class="value" id="actualClosedCount">—</div></div>
+  <div class="card"><div class="label">REALIZED PROFIT / LOSS</div><div class="value" id="actualNetProfit">—</div></div>
+  <div class="card"><div class="label">DERIV ACTIVITY STATUS</div><div class="value" id="actualActivityStatus" style="font-size:18px">Waiting</div></div>
+ </div>
+ <div class="label" style="margin-top:14px">OPEN DERIV CONTRACTS</div><div class="scanlist" id="actualOpenContracts"><div class="symbol small">Waiting for authenticated account data.</div></div>
+ <div class="label" style="margin-top:14px">CLOSED DERIV CONTRACTS · ACTUAL RESULTS</div><div class="scanlist" id="actualClosedContracts"><div class="symbol small">Waiting for Deriv profit table.</div></div>
+</div>
+<div style="display:none" aria-hidden="true">
+ <div id="analysedCount">0</div><div id="candidateCount">0</div><div id="openCount">0</div><div id="closedCount">0</div><div id="paperJournal"></div>
 </div>
 \n<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Execution is disabled by default.</div></div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
 <script>
-let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;
+let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;let activityRefreshTimer=null;
 const $=id=>document.getElementById(id);
 function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+"\n"+$("log").textContent}
 function setStatus(ok,title,detail){$("connection").textContent=title;$("detail").textContent=detail;$("dot").className="dot "+(ok?"ok":"bad")}
@@ -68,6 +80,26 @@ async function checkAccount(){
  }catch(e){verifiedAccounts=[];$("balance").textContent="—";$("currency").textContent="No verified demo balance";$("connect").disabled=true;setStatus(false,"Not connected",e.message);log(e.message)}
  finally{$("check").disabled=false;$("check").textContent="Check Deriv connection"}
 }
+
+function refreshActualActivity(){
+ if(!demoSocket||demoSocket.readyState!==WebSocket.OPEN)return;
+ try{demoSocket.send(JSON.stringify({portfolio:1}));demoSocket.send(JSON.stringify({profit_table:1,description:1,limit:30,sort:"DESC"}));$("actualActivityStatus").textContent="Connected"}catch(e){$("actualActivityStatus").textContent="Refresh error"}
+}
+function renderActualOpen(contracts){
+ $("actualOpenCount").textContent=contracts.length;
+ const root=$("actualOpenContracts");
+ if(!contracts.length){root.innerHTML='<div class="symbol small">No open Deriv contracts at this moment.</div>';return}
+ root.innerHTML=contracts.map(c=>'<div class="symbol"><strong>'+escapeHtml(c.underlying_symbol||c.symbol||"Deriv contract")+' · '+escapeHtml(c.contract_type||"")+'</strong><div class="price">'+escapeHtml(c.contract_id||"")+'</div><div class="scanstatus">Buy price: '+Number(c.buy_price||0).toFixed(2)+' · P/L now: '+Number(c.profit||0).toFixed(2)+'</div><div class="scanstatus">Payout: '+Number(c.payout||0).toFixed(2)+' · '+escapeHtml(c.currency||"")+'</div><span class="tag">OPEN · LIVE DERIV POSITION</span></div>').join("");
+}
+function renderActualClosed(transactions){
+ $("actualClosedCount").textContent=transactions.length;
+ const root=$("actualClosedContracts");
+ const net=transactions.reduce((s,t)=>s+(Number(t.sell_price||0)-Number(t.buy_price||0)),0);
+ $("actualNetProfit").textContent=(net>=0?"+":"")+net.toFixed(2);
+ if(!transactions.length){root.innerHTML='<div class="symbol small">No closed contracts in the latest Deriv profit-table response.</div>';return}
+ root.innerHTML=transactions.map(t=>{const pl=Number(t.sell_price||0)-Number(t.buy_price||0);const when=t.sell_time?new Date(Number(t.sell_time)*1000).toLocaleString():"";return '<div class="symbol"><strong>'+escapeHtml(t.underlying_symbol||"Deriv contract")+' · '+escapeHtml(t.contract_type||"")+'</strong><div class="scanstatus">Contract ID: '+escapeHtml(t.contract_id||"")+' · '+escapeHtml(when)+'</div><div class="price">'+(pl>=0?"+":"")+pl.toFixed(2)+' '+escapeHtml(t.currency||"")+'</div><span class="tag '+(pl>=0?"up":"down")+'">DERIV CLOSED RESULT</span><div class="scanstatus">Buy '+Number(t.buy_price||0).toFixed(2)+' · Sell '+Number(t.sell_price||0).toFixed(2)+'</div></div>'}).join("");
+}
+
 async function connectDemo(){
  const account_id=$("accounts").value;if(!account_id)return;
  if(demoSocket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(demoSocket.readyState))return;
@@ -75,10 +107,10 @@ async function connectDemo(){
  $("connect").disabled=true;$("connect").textContent="Preparing…";
  try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Demo connection failed");
  const ws=new WebSocket(d.websocket_url);demoSocket=ws;
- ws.onopen=()=>{reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}))};
- ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}}catch{}};
+ ws.onopen=()=>{reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}));refreshActualActivity();if(activityRefreshTimer)clearInterval(activityRefreshTimer);activityRefreshTimer=setInterval(refreshActualActivity,15000)};
+ ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){renderActualOpen(msg.portfolio.contracts||[])}if(msg.msg_type==="profit_table"&&msg.profit_table){renderActualClosed(msg.profit_table.transactions||[])}}catch{}};
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
- ws.onclose=()=>{if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
+ ws.onclose=()=>{if(activityRefreshTimer){clearInterval(activityRefreshTimer);activityRefreshTimer=null}if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
 }
 
@@ -130,19 +162,10 @@ function renderSignals(){
   if(a.state==="CANDIDATE"){candidates.push({m,a});candidateCount++}
  }
  renderJournal();
- root.innerHTML=candidates.length?candidates.map(({m,a})=>'<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+a.direction+' · '+a.score+'/100</div><span class="tag '+(a.direction==="UP"?"up":"down")+'">PAPER SIGNAL CANDIDATE</span><div class="scanstatus">RSI '+a.rsi.toFixed(1)+' · EMA 9/21 aligned</div><div class="scanstatus">'+a.reasons.join(" · ")+'</div></div>').join(""):'<div class="symbol small">No setup currently meets all strict entry conditions. Staying out is intentional.</div>';
+ root.innerHTML=candidates.length?candidates.map(({m,a})=>'<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+a.direction+' · '+a.score+'/100</div><span class="tag '+(a.direction==="UP"?"up":"down")+'">ANALYSIS ONLY · NOT AN ORDER</span><div class="scanstatus">RSI '+a.rsi.toFixed(1)+' · EMA 9/21 aligned</div><div class="scanstatus">'+a.reasons.join(" · ")+'</div></div>').join(""):'<div class="symbol small">No setup currently meets all strict entry conditions. Staying out is intentional.</div>';
  $("signalStatus").textContent="Analysing "+scanMarkets.size+" synthetic indices. Only completed candles count toward the signal.";
 }
-function maybePaperSignal(m){
- const a=analyseMarket(m);m.analysis=a;
- if(a.state!=="CANDIDATE")return;
- const now=Date.now(),last=lastSignalAt.get(m.symbol)||0;if(now-last<signalCooldownMs)return;
- if(paperTrades.some(t=>t.status==="OPEN"&&t.symbol===m.symbol))return;
- lastSignalAt.set(m.symbol,now);
- paperTrades.push({symbol:m.symbol,direction:a.direction,entry:m.lastPrice??a.price,createdAt:now,expiresAt:now+5*60*1000,status:"OPEN",score:a.score,note:"Paper entry only. No Deriv order was placed."});savePaperTrades();
- log("Paper signal: "+m.symbol+" "+a.direction+" score "+a.score+"/100. No order placed.");
- renderJournal();renderSignals();
-}
+function maybePaperSignal(m){ /* Local paper entries intentionally retired. Only Deriv-confirmed contracts count as trades. */ }
 
 let marketSocket=null,scanTimer=null,scanRefreshTimer=null,scanReconnectTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
 const PUB_WS="wss://api.derivws.com/trading/v1/options/ws/public";
