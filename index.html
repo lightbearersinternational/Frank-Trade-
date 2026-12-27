@@ -18,7 +18,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <body><main>
 <header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div></header>
 <h1>Deriv Options Dashboard</h1><p class="sub">Synthetic markets · 5-minute contracts · Demo-first testing</p>
-<div class="notice"><b>Safety lock is ON.</b> This first version verifies your demo account and prepares a demo connection. It does not place trades or promise returns. Real accounts are rejected by the server.</div>
+<div class="notice"><b>Automatic demo execution is enabled on the secure server.</b> The server worker scans synthetic markets and can place Deriv demo contracts when the strict entry rules pass. This dashboard's browser connection is for viewing account activity; it does not itself place orders. Maximum 3 simultaneous open trades, $1 stake each, 5-minute duration. Real accounts are rejected by the server.</div>
 <section class="grid">
 <div class="card"><div class="label">CONNECTION</div><div class="value" id="connection">Not connected</div><div class="status"><span class="dot" id="dot"></span><span id="detail">Waiting for secure server setup</span></div></div>
 <div class="card"><div class="label">VERIFIED DEMO BALANCE</div><div class="value" id="balance">—</div><div class="small" id="currency">Only shown after Deriv verification</div></div>
@@ -58,7 +58,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <div style="display:none" aria-hidden="true">
  <div id="analysedCount">0</div><div id="candidateCount">0</div><div id="openCount">0</div><div id="closedCount">0</div><div id="paperJournal"></div>
 </div>
-\n<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Execution is disabled by default.</div></div>
+\n<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Automatic demo execution is managed by the secure server worker. Browser connection is for viewing verified Deriv activity.</div></div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
