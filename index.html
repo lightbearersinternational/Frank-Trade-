@@ -85,25 +85,25 @@ const paperTrades=[];const lastSignalAt=new Map();const signalCooldownMs=5*60*10
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
 function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else loss+=-d}if(losses===0)return 100;return 100-(100/(1+gains/losses))}
 function analyseMarket(m){
- const c=m.candles||[];if(c.length<60)return {state:"WAIT",reason:"Need at least 60 completed one-minute candles"};
+ const nowSec=Math.floor(Date.now()/1000);const c=(m.candles||[]).filter(x=>Number(x.epoch)+60<=nowSec);const htf=(m.candles5||[]).filter(x=>Number(x.epoch)+300<=nowSec);if(c.length<60||htf.length<30)return {state:"WAIT",reason:"Need 60 completed 1-minute and 30 completed 5-minute candles"};
  const closes=c.map(x=>Number(x.close)).filter(Number.isFinite);if(closes.length<60)return {state:"WAIT",reason:"Insufficient valid candle data"};
- const e9=ema(closes,9),e21=ema(closes,21),e9prev=ema(closes.slice(0,-5),9),r=rsi(closes,14);
+ const e9=ema(closes,9),e21=ema(closes,21),e9prev=ema(closes.slice(0,-5),9),r=rsi(closes,14);const htfCloses=htf.map(x=>Number(x.close)).filter(Number.isFinite);const h9=ema(htfCloses,9),h21=ema(htfCloses,21);
  const last=c[c.length-1],prev=c[c.length-2],recent=c.slice(-5);
  const ranges=recent.map(x=>Math.max(0,Number(x.high)-Number(x.low))).filter(Number.isFinite);
  const atr=ranges.length?ranges.reduce((a,b)=>a+b,0)/ranges.length:0;
  const px=closes[closes.length-1],atrPct=px?atr/px*100:0;
- const bullish=e9>e21&&e9>e9prev&&px>e9&&r>=52&&r<=68&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3;
- const bearish=e9<e21&&e9<e9prev&&px<e9&&r>=32&&r<=48&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3;
+ const bullish=e9>e21&&h9>h21&&e9>e9prev&&px>e9&&r>=53&&r<=66&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3;
+ const bearish=e9<e21&&h9<h21&&e9<e9prev&&px<e9&&r>=34&&r<=47&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3;
  let score=0,reasons=[];
- if(e9!==null&&e21!==null&&((bullish&&e9>e21)||(bearish&&e9<e21))){score+=25;reasons.push("9/21 EMA trend alignment")}
- if((bullish&&e9>e9prev)||(bearish&&e9<e9prev)){score+=20;reasons.push("EMA slope confirms direction")}
- if((bullish&&r>=52&&r<=68)||(bearish&&r>=32&&r<=48)){score+=20;reasons.push("RSI momentum in directional zone")}
- if((bullish&&px>e9)||(bearish&&px<e9)){score+=15;reasons.push("Price confirms fast EMA")}
- if((bullish&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3)||(bearish&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3)){score+=20;reasons.push("At least 3 of last 5 candles agree")}
+ if(e9!==null&&e21!==null&&((bullish&&e9>e21)||(bearish&&e9<e21))){score+=20;reasons.push("1m EMA trend aligned")}\n if((bullish&&h9>h21)||(bearish&&h9<h21)){score+=25;reasons.push("5m higher-timeframe trend aligned")}
+ if((bullish&&e9>e9prev)||(bearish&&e9<e9prev)){score+=15;reasons.push("EMA slope confirms direction")}
+ if((bullish&&r>=52&&r<=68)||(bearish&&r>=32&&r<=48)){score+=15;reasons.push("RSI momentum in directional zone")}
+ if((bullish&&px>e9)||(bearish&&px<e9)){score+=10;reasons.push("Price confirms fast EMA")}
+ if((bullish&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3)||(bearish&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3)){score+=15;reasons.push("At least 3 of last 5 candles agree")}
  const direction=bullish?"UP":bearish?"DOWN":null;
  if(!direction)return {state:"NO TRADE",score,reason:"Trend, momentum and candle confirmation do not all agree",rsi:r,atrPct};
  if(!Number.isFinite(atrPct)||atrPct<=0)return {state:"NO TRADE",score,reason:"Volatility data unavailable",rsi:r};
- if(score<85)return {state:"NO TRADE",score,reason:"Confluence score below strict threshold",rsi:r};
+ if(score<90)return {state:"NO TRADE",score,reason:"Confluence score below strict threshold",rsi:r};
  return {state:"CANDIDATE",direction,score,reasons,rsi:r,atrPct,price:px,candleEpoch:Number(last.epoch||0)};
 }
 function updatePaperTrades(){
@@ -175,7 +175,7 @@ function startScanner(){
     const m={symbol:sym,name:x.underlying_symbol_name||x.display_name||sym,pip:x.pip_size||x.pip||2,ticks:[],candles:[],lastPrice:null,contracts:null};
     scanMarkets.set(sym,m);
     scanSend({contracts_for:sym});
-    scanSend({ticks_history:sym,count:120,end:"latest",style:"candles",granularity:60});
+    scanSend({ticks_history:sym,count:120,end:"latest",style:"candles",granularity:60});\n    scanSend({ticks_history:sym,count:100,end:"latest",style:"candles",granularity:300});
     scanSend({ticks:sym,subscribe:1});
    });
    $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Loading 1-minute candles and checking contracts…";scanRender();
@@ -186,7 +186,7 @@ function startScanner(){
   }
   if(d.msg_type==="history"&&d.history){
    const sym=d.echo_req?.ticks_history;const m=scanMarkets.get(sym);
-   if(m){if(Array.isArray(d.history.candles)){m.candles=d.history.candles.filter(x=>x&&Number.isFinite(Number(x.close))).slice(-120);m.lastPrice=Number(m.candles[m.candles.length-1]?.close)||m.lastPrice;renderSignals()}else{m.ticks=(d.history.prices||[]).map(Number).filter(Number.isFinite).slice(-100)}scanRender()}
+   if(m){if(Array.isArray(d.history.candles)){const gran=Number(d.echo_req?.granularity||60);const clean=d.history.candles.filter(x=>x&&Number.isFinite(Number(x.close)));if(gran===300)m.candles5=clean.slice(-100);else{m.candles=clean.slice(-120);m.lastPrice=Number(m.candles[m.candles.length-1]?.close)||m.lastPrice}renderSignals()}else{m.ticks=(d.history.prices||[]).map(Number).filter(Number.isFinite).slice(-100)}scanRender()}
   }
   if(d.msg_type==="tick"&&d.tick){
    const sym=d.tick.symbol;const m=scanMarkets.get(sym);
