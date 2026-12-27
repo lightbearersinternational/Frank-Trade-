@@ -185,7 +185,7 @@ function startScanner(){
   }
   if(d.msg_type==="contracts_for"){
    const sym=d.echo_req?.contracts_for||d.underlying_symbol;
-   const m=scanMarkets.get(sym);if(m){const cs=Array.isArray(d.contracts_for?.available)?d.contracts_for.available:[];const durationSeconds=v=>{const z=String(v||"").trim().match(/^(\\d+)([smhd])$/i);if(!z)return null;const n=Number(z[1]);return n*({s:1,m:60,h:3600,d:86400}[z[2].toLowerCase()])};m.contractNames=cs.map(c=>c.contract_type).filter(Boolean);m.fiveMinuteContracts=cs.filter(c=>["CALL","PUT"].includes(String(c.contract_type||"").toUpperCase())&&durationSeconds(c.min_contract_duration)!==null&&durationSeconds(c.max_contract_duration)!==null&&durationSeconds(c.min_contract_duration)<=300&&durationSeconds(c.max_contract_duration)>=300);m.contracts=m.fiveMinuteContracts.length>0;scanRender();renderSignals()}
+   const m=scanMarkets.get(sym);if(m){const cs=Array.isArray(d.contracts_for?.available)?d.contracts_for.available:[];const durationSeconds=v=>{const z=String(v||"").trim().match(/^(\d+)([smhd])$/i);if(!z)return null;const n=Number(z[1]);return n*({s:1,m:60,h:3600,d:86400}[z[2].toLowerCase()])};m.contractNames=cs.map(c=>c.contract_type).filter(Boolean);m.fiveMinuteContracts=cs.filter(c=>["CALL","PUT"].includes(String(c.contract_type||"").toUpperCase())&&durationSeconds(c.min_contract_duration)!==null&&durationSeconds(c.max_contract_duration)!==null&&durationSeconds(c.min_contract_duration)<=300&&durationSeconds(c.max_contract_duration)>=300);m.contracts=m.fiveMinuteContracts.length>0;scanRender();renderSignals()}
   }
   if(d.msg_type==="history"&&d.history){
    const sym=d.echo_req?.ticks_history;const m=scanMarkets.get(sym);
