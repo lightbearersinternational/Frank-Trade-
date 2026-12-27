@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#08131f"><title>Frank Trade — 2 Minute Engine</title>
+<meta name="theme-color" content="#08131f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Frank Trade"><title>Frank Trade — 2 Minute Engine</title>
 <style>
 :root{color-scheme:dark;--bg:#08131f;--panel:#112235;--line:#28425b;--muted:#9bb0c5;--text:#eff7ff;--green:#35d6a0;--gold:#f2c66d;--red:#ff7180}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% -10%,#24445c 0,transparent 38%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -15,7 +21,7 @@ a{color:#8edec2}.foot{text-align:center;color:#7189a0;font-size:11px;margin-top:
 @media(max-width:560px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.value{font-size:22px}}
 </style></head>
 <body><main>
-<header class="top"><div class="brand">FRANK <span>TRADE · FAST</span></div><div class="pill">2-MINUTE DEMO ENGINE</div></header>
+<header class="top"><div class="brand">FRANK <span>TRADE · FAST</span></div><div class="pill">2-MINUTE DEMO ENGINE</div><button id="installApp" type="button" hidden style="width:auto;margin:0;padding:9px 12px;font-size:12px">Install app</button></header>
 <h1>Fast Execution Dashboard</h1><p class="sub">Separate 2-minute strategy · Synthetic indices · Deriv demo account only</p>
 <div class="notice"><b>Server execution is enabled for this separate 2-minute bot.</b> Its Supabase worker runs independently every minute. It uses its own configuration, trade history and lock; it does not change the original 5-minute bot. Fixed stake $1 · up to three simultaneous open contracts for this bot · 2-minute duration. Real accounts are rejected.</div>
 <section class="grid">
@@ -48,4 +54,14 @@ function refresh(){if(!socket||socket.readyState!==WebSocket.OPEN)return;socket.
 async function connect(){try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id:$("account").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not connect demo session");socket=new WebSocket(d.websocket_url);socket.onopen=()=>{status(true,"Demo connected","Authenticated Deriv demo WebSocket");socket.send(JSON.stringify({balance:1,subscribe:1}));refresh();if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(refresh,12000);log("Demo WebSocket connected. Account portfolio is live.")};socket.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.error){log("Deriv error: "+m.error.message);return}if(m.msg_type==="balance"&&m.balance){$("balance").textContent=Number(m.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=m.balance.currency+" · verified demo balance"}if(m.msg_type==="portfolio"&&m.portfolio)renderOpen(m.portfolio.contracts||[]);if(m.msg_type==="profit_table"&&m.profit_table)renderClosed(m.profit_table.transactions||[])}catch{}};socket.onerror=()=>{status(false,"Connection error","Deriv WebSocket error")};socket.onclose=()=>{if(refreshTimer)clearInterval(refreshTimer);status(false,"Disconnected","Reconnecting to demo account…");log("Demo connection closed.");if(!reconnectTimer)reconnectTimer=setTimeout(()=>{reconnectTimer=null;checkAccount()},5000)}}catch(e){status(false,"Not connected",e.message);log(e.message)}}
 async function checkAccount(){status(false,"Checking…","Verifying active demo account");try{const r=await fetch("/api/accounts",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Account verification failed");accounts=d.accounts||[];if(!accounts.length)throw new Error("No active demo account found");$("account").innerHTML=accounts.map(a=>'<option value="'+safe(a.account_id)+'">'+safe(a.account_id)+' · '+safe(a.currency)+' · DEMO</option>').join("");$("account").style.display="block";$("balance").textContent=Number(accounts[0].balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=accounts[0].currency+" · verified demo account";await connect()}catch(e){status(false,"Not connected",e.message);log(e.message)}}
 window.addEventListener("DOMContentLoaded",()=>{const s=document.createElement("select");s.id="account";s.style.cssText="width:100%;margin-top:10px;padding:11px;background:#091827;color:#eff7ff;border:1px solid #28425b;border-radius:9px;display:none";const card=document.querySelector(".card");card.appendChild(s);checkAccount()});
-</script></body></html>
+</script>
+<script>
+(()=>{
+ let installPrompt=null;
+ const btn=document.getElementById('installApp');
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ if(btn){if(standalone())btn.hidden=true;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;btn.hidden=false});btn.addEventListener('click',async()=>{if(!installPrompt){alert('To install: open Chrome menu ⋮ and choose “Install app” or “Add to Home screen”.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;btn.hidden=true});window.addEventListener('appinstalled',()=>{btn.hidden=true;btn.textContent='App installed'})}
+ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(e=>console.warn('Frank Trade service worker registration failed',e)))}
+})();
+</script>
+</body></html>
