@@ -12,6 +12,8 @@ button{border:0;border-radius:12px;padding:13px 16px;font-weight:750;font-size:1
 select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c1728;color:var(--text)}.notice{padding:12px 14px;border-radius:12px;background:#2c2518;border:1px solid #65512c;color:#f5d99a;font-size:13px;line-height:1.5;margin:16px 0}.log{min-height:54px;background:#0c1728;border-radius:10px;padding:12px;color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.foot{color:#71839d;font-size:11px;text-align:center;margin-top:25px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start}.value{font-size:23px}}
+
+.scanhead{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.scanlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}.symbol{background:#0c1728;border:1px solid var(--line);border-radius:12px;padding:12px}.symbol strong{display:block;font-size:14px}.symbol .price{font-size:20px;font-weight:750;margin:7px 0}.tag{display:inline-block;border-radius:999px;padding:4px 8px;background:#1d3045;color:#b9cbe2;font-size:11px}.tag.up{color:var(--green)}.tag.down{color:var(--red)}.scanstatus{font-size:12px;color:var(--muted);margin-top:8px}
 </style></head>
 <body><main>
 <header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div></header>
@@ -23,7 +25,15 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <div class="card"><div class="label">MARKET TYPE</div><div class="value">Synthetic</div><div class="small">Underlying will be selected from Deriv's available contracts.</div></div>
 <div class="card"><div class="label">CONTRACT DURATION</div><div class="value">5 minutes</div><div class="small">Initial test configuration</div></div>
 <div class="card wide"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><button id="check" onclick="checkAccount()">Check Deriv connection</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Prepare demo session</button></div>
-<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Execution is disabled by default.</div></div>
+
+<div class="card wide">
+ <div class="scanhead"><div><div class="label">AI MARKET SCANNER</div><div class="value" style="font-size:21px">Synthetic indices · read-only</div><div class="small">Live market data, contract availability and transparent trend measurements.</div></div><span class="pill">NO ORDERS</span></div>
+ <div class="actions"><button id="scanStart" onclick="startScanner()">Start AI scanner</button><button id="scanStop" class="secondary" onclick="stopScanner()" disabled>Stop scanner</button></div>
+ <div class="scanstatus" id="scanStatus">Scanner stopped. Start to discover active synthetic markets.</div>
+ <div class="scanlist" id="scanList"><div class="symbol small">No market data yet.</div></div>
+ <div class="notice" style="margin-bottom:0">Signals are experimental observations, not reliable predictions. The scanner does not place trades, request stakes, or use your demo balance. It runs only while this dashboard remains open.</div>
+</div>
+\n<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Execution is disabled by default.</div></div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
@@ -55,5 +65,67 @@ async function connectDemo(){
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
  ws.onclose=()=>{setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Prepare demo session";log("Demo WebSocket closed")};
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
+}
+
+let marketSocket=null,scanTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
+const PUB_WS="wss://api.derivws.com/trading/v1/options/ws/public";
+function scanSend(payload){if(!marketSocket||marketSocket.readyState!==1)throw new Error("Public market connection is not ready");const id=++scanReq;payload.req_id=id;marketSocket.send(JSON.stringify(payload));return id}
+function scanRender(){
+ const root=$("scanList");const rows=[...scanMarkets.values()].sort((a,b)=>(b.ticks?.length||0)-(a.ticks?.length||0));
+ if(!rows.length){root.innerHTML='<div class="symbol small">Discovering synthetic indices…</div>';return}
+ root.innerHTML=rows.map(m=>{
+  const p=m.ticks||[],last=p.length?p[p.length-1]:null,fast=p.slice(-5),slow=p.slice(-20);
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const fa=avg(fast),sa=avg(slow);let label="Collecting data",cls="";
+  if(p.length>=20){if(fa>sa){label="Short-term upward bias";cls="up"}else if(fa<sa){label="Short-term downward bias";cls="down"}else label="No clear bias"}
+  const change=p.length>1?((last-p[0])/p[0])*100:0;
+  const contract=m.contracts===null?"Checking contracts":m.contracts===false?"No matching 5m contract":m.contracts?"Contract types available":"Contracts not checked";
+  return '<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+(last===null?"—":Number(last).toFixed(m.pip||2))+'</div><span class="tag '+cls+'">'+label+'</span><div class="scanstatus">Observed change: '+(p.length>1?change.toFixed(4)+'%':'waiting')+' · ticks: '+p.length+'</div><div class="scanstatus">'+contract+'</div></div>'
+ }).join("");
+}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function stopScanner(){
+ scanRunning=false;if(scanTimer)clearInterval(scanTimer);scanTimer=null;
+ if(marketSocket){try{marketSocket.close()}catch{}marketSocket=null}
+ $("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Scanner stopped. No trades were placed.";
+}
+function startScanner(){
+ if(scanRunning)return;scanRunning=true;scanMarkets.clear();scanRender();
+ $("scanStart").disabled=true;$("scanStop").disabled=false;$("scanStatus").textContent="Connecting to Deriv public market data…";
+ marketSocket=new WebSocket(PUB_WS);
+ marketSocket.onopen=()=>{if(!scanRunning)return;$("scanStatus").textContent="Connected. Discovering currently active markets…";scanSend({active_symbols:"full"})};
+ marketSocket.onmessage=ev=>{
+  let d;try{d=JSON.parse(ev.data)}catch{return}
+  if(d.error){$("scanStatus").textContent="Market data error: "+d.error.message;return}
+  if(d.msg_type==="active_symbols"){
+   const all=d.active_symbols||[];
+   const syn=all.filter(x=>/synthetic/i.test(String(x.market||"")+" "+String(x.submarket||"")+" "+String(x.market_display_name||"")+" "+String(x.submarket_display_name||"")));
+   const selected=syn.slice(0,12);
+   if(!selected.length){$("scanStatus").textContent="Connected, but no synthetic symbols were identified in the current response. Check API symbol metadata.";return}
+   selected.forEach(x=>{
+    const sym=x.underlying_symbol||x.symbol;if(!sym)return;
+    const m={symbol:sym,name:x.underlying_symbol_name||x.display_name||sym,pip:x.pip_size||x.pip||2,ticks:[],contracts:null};
+    scanMarkets.set(sym,m);
+    scanSend({contracts_for:sym});
+    scanSend({ticks_history:sym,count:100,end:"latest",style:"ticks"});
+    scanSend({ticks:sym,subscribe:1});
+   });
+   $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Building tick history and checking contracts…";scanRender();
+  }
+  if(d.msg_type==="contracts_for"){
+   const sym=d.echo_req?.contracts_for||d.underlying_symbol;
+   const m=scanMarkets.get(sym);if(m){const cs=d.contracts_for||[];m.contracts=cs.length>0; m.contractNames=cs.map(c=>c.contract_type).filter(Boolean);scanRender()}
+  }
+  if(d.msg_type==="history"&&d.history){
+   const sym=d.echo_req?.ticks_history;const m=scanMarkets.get(sym);
+   if(m){m.ticks=(d.history.prices||[]).map(Number).filter(Number.isFinite).slice(-100);scanRender()}
+  }
+  if(d.msg_type==="tick"&&d.tick){
+   const sym=d.tick.symbol;const m=scanMarkets.get(sym);
+   if(m){const q=Number(d.tick.quote);if(Number.isFinite(q)){m.ticks.push(q);m.ticks=m.ticks.slice(-100);scanRender()}}
+  }
+ };
+ marketSocket.onerror=()=>{$("scanStatus").textContent="Market WebSocket error. Check your connection and retry.";};
+ marketSocket.onclose=()=>{if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
 }
 </script></body></html>
