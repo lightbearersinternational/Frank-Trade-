@@ -83,8 +83,9 @@ async function connectDemo(){
 
 const paperTrades=[];const lastSignalAt=new Map();const signalCooldownMs=5*60*1000;
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
-function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else loss+=-d}if(losses===0)return 100;return 100-(100/(1+gains/losses))}
+function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else losses+=-d}if(losses===0)return 100;return 100-(100/(1+gains/losses))}
 function analyseMarket(m){
+ if(m.contracts!==true)return {state:"WAIT",reason:"No confirmed CALL/PUT contract supports a 5-minute duration yet"};
  const nowSec=Math.floor(Date.now()/1000);const c=(m.candles||[]).filter(x=>Number(x.epoch)+60<=nowSec);const htf=(m.candles5||[]).filter(x=>Number(x.epoch)+300<=nowSec);if(c.length<60||htf.length<30)return {state:"WAIT",reason:"Need 60 completed 1-minute and 30 completed 5-minute candles"};
  const closes=c.map(x=>Number(x.close)).filter(Number.isFinite);if(closes.length<60)return {state:"WAIT",reason:"Insufficient valid candle data"};
  const e9=ema(closes,9),e21=ema(closes,21),e9prev=ema(closes.slice(0,-5),9),r=rsi(closes,14);const htfCloses=htf.map(x=>Number(x.close)).filter(Number.isFinite);const h9=ema(htfCloses,9),h21=ema(htfCloses,21);
@@ -148,7 +149,7 @@ function scanRender(){
   const fa=avg(fast),sa=avg(slow);let label="Collecting data",cls="";
   if(p.length>=20){if(fa>sa){label="Short-term upward bias";cls="up"}else if(fa<sa){label="Short-term downward bias";cls="down"}else label="No clear bias"}
   const change=p.length>1?((last-p[0])/p[0])*100:0;
-  const contract=m.contracts===null?"Checking contracts":m.contracts===false?"No matching 5m contract":m.contracts?"Contract types available":"Contracts not checked";
+  const contract=m.contracts===null?"Checking contracts":m.contracts===false?"No CALL/PUT contract supports 5m":m.contracts?"5m CALL/PUT confirmed":"Contracts not checked";
   return '<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+(last===null?"—":Number(last).toFixed(m.pip||2))+'</div><span class="tag '+cls+'">'+label+'</span><div class="scanstatus">Observed change: '+(p.length>1?change.toFixed(4)+'%':'waiting')+' · ticks: '+p.length+'</div><div class="scanstatus">'+contract+'</div></div>'
  }).join("");
 }
@@ -184,7 +185,7 @@ function startScanner(){
   }
   if(d.msg_type==="contracts_for"){
    const sym=d.echo_req?.contracts_for||d.underlying_symbol;
-   const m=scanMarkets.get(sym);if(m){const cs=d.contracts_for||[];m.contracts=cs.length>0; m.contractNames=cs.map(c=>c.contract_type).filter(Boolean);scanRender()}
+   const m=scanMarkets.get(sym);if(m){const cs=Array.isArray(d.contracts_for?.available)?d.contracts_for.available:[];const durationSeconds=v=>{const z=String(v||"").trim().match(/^(\\d+)([smhd])$/i);if(!z)return null;const n=Number(z[1]);return n*({s:1,m:60,h:3600,d:86400}[z[2].toLowerCase()])};m.contractNames=cs.map(c=>c.contract_type).filter(Boolean);m.fiveMinuteContracts=cs.filter(c=>["CALL","PUT"].includes(String(c.contract_type||"").toUpperCase())&&durationSeconds(c.min_contract_duration)!==null&&durationSeconds(c.max_contract_duration)!==null&&durationSeconds(c.min_contract_duration)<=300&&durationSeconds(c.max_contract_duration)>=300);m.contracts=m.fiveMinuteContracts.length>0;scanRender();renderSignals()}
   }
   if(d.msg_type==="history"&&d.history){
    const sym=d.echo_req?.ticks_history;const m=scanMarkets.get(sym);
