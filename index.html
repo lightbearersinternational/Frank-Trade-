@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1220"><title>Frank Trade — Deriv Demo</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Frank Trade"><title>Frank Trade — Deriv Demo</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--line:#263752;--muted:#91a3bd;--text:#edf4ff;--green:#31d69a;--red:#ff6b7a;--gold:#f5c76b}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#1b3656 0,transparent 35%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
@@ -16,7 +22,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 .scanhead{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.scanlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}.symbol{background:#0c1728;border:1px solid var(--line);border-radius:12px;padding:12px}.symbol strong{display:block;font-size:14px}.symbol .price{font-size:20px;font-weight:750;margin:7px 0}.tag{display:inline-block;border-radius:999px;padding:4px 8px;background:#1d3045;color:#b9cbe2;font-size:11px}.tag.up{color:var(--green)}.tag.down{color:var(--red)}.scanstatus{font-size:12px;color:var(--muted);margin-top:8px}
 </style></head>
 <body><main>
-<header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div></header>
+<header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div><button id="installApp" type="button" hidden style="width:auto;margin:0;padding:9px 12px;font-size:12px">Install app</button></header>
 <h1>Deriv Options Dashboard</h1><p class="sub">Synthetic markets · 5-minute contracts · Demo-first testing</p>
 <div class="notice"><b>SERVER AUTO-TRADING: ENABLED (DEMO ONLY).</b> The server worker scans synthetic markets and can place Deriv demo contracts when the strict entry rules pass. This dashboard's browser connection is for viewing account activity; it does not itself place orders. Maximum 3 simultaneous open trades, $1 stake each, 5-minute duration. Real accounts are rejected by the server. If the status on your screen does not show enabled, reload the dashboard using the production link.</div>
 <section class="grid">
@@ -266,4 +272,14 @@ function startScanner(){
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Reconnecting automatically…";if(autoConnectEnabled){scanReconnectTimer=setTimeout(()=>startScanner(),5000)}}};
 }
 window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);setTimeout(()=>{if(!scanRunning)startScanner()},1200)});
-</script></body></html>
+</script>
+<script>
+(()=>{
+ let installPrompt=null;
+ const btn=document.getElementById('installApp');
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+ if(btn){if(standalone())btn.hidden=true;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;btn.hidden=false});btn.addEventListener('click',async()=>{if(!installPrompt){alert('To install: open Chrome menu ⋮ and choose “Install app” or “Add to Home screen”.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;btn.hidden=true});window.addEventListener('appinstalled',()=>{btn.hidden=true;btn.textContent='App installed'})}
+ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(e=>console.warn('Frank Trade service worker registration failed',e)))}
+})();
+</script>
+</body></html>
