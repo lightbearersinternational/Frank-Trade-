@@ -185,7 +185,7 @@ function startScanner(){
   }
   if(d.msg_type==="history"&&d.history){
    const sym=d.echo_req?.ticks_history;const m=scanMarkets.get(sym);
-   if(m){m.ticks=(d.history.prices||[]).map(Number).filter(Number.isFinite).slice(-100);scanRender()}
+   if(m){if(Array.isArray(d.history.candles)){m.candles=d.history.candles.filter(x=>x&&Number.isFinite(Number(x.close))).slice(-120);m.lastPrice=Number(m.candles[m.candles.length-1]?.close)||m.lastPrice;renderSignals()}else{m.ticks=(d.history.prices||[]).map(Number).filter(Number.isFinite).slice(-100)}scanRender()}
   }
   if(d.msg_type==="tick"&&d.tick){
    const sym=d.tick.symbol;const m=scanMarkets.get(sym);
