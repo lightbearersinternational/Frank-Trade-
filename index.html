@@ -84,6 +84,7 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 
 .trade-countdown{display:inline-flex;margin-top:8px;padding:5px 9px;border-radius:8px;background:rgba(245,199,107,.12);border:1px solid rgba(245,199,107,.3);color:var(--gold);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}.trade-countdown.expired{background:rgba(145,163,189,.1);border-color:rgba(145,163,189,.2);color:var(--muted)}
 @media(max-width:560px){.trade-countdown{font-size:11px}}
+.cooldown-panel{margin-top:16px;padding:15px;border-radius:14px;background:rgba(5,14,26,.48);border:1px solid rgba(145,163,189,.2)}.cooldown-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.cooldown-title{font-size:17px;font-weight:800;margin-top:5px}.cooldown-pill{font-size:10px;font-weight:900;letter-spacing:.7px;padding:6px 9px;border-radius:999px;background:rgba(145,163,189,.14);color:var(--muted)}.cooldown-panel.active{border-color:rgba(245,199,107,.5);background:rgba(83,62,22,.18)}.cooldown-panel.active .cooldown-pill{background:rgba(245,199,107,.18);color:var(--gold)}.cooldown-panel.ready{border-color:rgba(49,214,154,.35)}.cooldown-panel.ready .cooldown-pill{background:rgba(49,214,154,.14);color:var(--green)}.cooldown-times{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}.cooldown-count{font-size:23px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:6px;color:var(--gold)}.cooldown-panel.ready .cooldown-count{color:var(--green);font-size:14px}
 </style></head>
 <body><main>
 <header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div><button id="installApp" type="button" hidden style="width:auto;margin:0;padding:9px 12px;font-size:12px">Install app</button></header>
@@ -109,6 +110,7 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 
 <div class="card wide" id="fiveMinutePerformance">
  <div class="scanhead"><div><div class="label">STRATEGY PERFORMANCE</div><div class="value" style="font-size:23px">5-minute trading results</div><div class="small">Verified Deriv demo contracts placed by the server worker. Only 300-second trades are included here.</div></div><span class="pill">5M · DEMO</span></div>
+ <div class="cooldown-panel" id="cooldownPanel"><div class="cooldown-top"><div><div class="label">TRADING PAUSE</div><div class="cooldown-title" id="cooldownTitle">Checking loss protection…</div></div><span class="cooldown-pill" id="cooldownBadge">CHECKING</span></div><div class="cooldown-times" id="cooldownTimes">Checking the current protection timer.</div><div class="cooldown-count" id="cooldownCountdown">—</div></div>
  <div class="performance-metrics">
   <div class="metric"><div class="label">Confirmed trades</div><div class="value" id="fiveTotal">—</div></div>
   <div class="metric"><div class="label">Wins</div><div class="value" id="fiveWins" style="color:var(--green)">—</div></div>
@@ -229,6 +231,28 @@ function toggleFiveHistory(){
  panel.hidden=!open;
  button.textContent=open?"Hide older history":"Show older history";
 }
+let cooldownTimer=null,cooldownEndsAt=null,cooldownStartedAt=null,cooldownActive=false;
+function renderCooldown(){
+ const panel=$("cooldownPanel"),title=$("cooldownTitle"),badge=$("cooldownBadge"),times=$("cooldownTimes"),count=$("cooldownCountdown");
+ if(!panel||!title||!badge||!times||!count)return;
+ panel.classList.toggle("active",cooldownActive);panel.classList.toggle("ready",!cooldownActive);
+ if(!cooldownActive){title.textContent="No loss-streak cooldown active";badge.textContent="NOT PAUSED";times.textContent="The worker may trade again when its normal entry and safety checks pass.";count.textContent="Trading checks available";return}
+ const left=Math.max(0,Math.ceil((cooldownEndsAt-Date.now())/1000));
+ title.textContent="Automatic trading paused after consecutive losses";badge.textContent="COOLDOWN ACTIVE";
+ const started=new Date(cooldownStartedAt).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});
+ const ends=new Date(cooldownEndsAt).toLocaleString([], {dateStyle:"medium",timeStyle:"short"});
+ times.textContent="Started: "+started+" · Scheduled to end: "+ends+" (your device time)";
+ if(left<=0){count.textContent="Pause elapsed · waiting for next worker check";return}
+ const m=Math.floor(left/60),sec=left%60;
+ count.textContent="Resumes checking in "+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+}
+function applyCooldown(data){
+ const c=data&&data.cooldown||{};
+ cooldownActive=c.active===true;
+ cooldownStartedAt=c.started_at?new Date(c.started_at).getTime():null;
+ cooldownEndsAt=c.ends_at?new Date(c.ends_at).getTime():null;
+ renderCooldown();
+}
 async function refreshFiveMinuteStats(){
  const status=$("fiveStatsStatus"),latest=$("fiveLatestTrades"),older=$("fiveOlderTrades"),button=$("refreshFiveStats");
  if(button)button.disabled=true;
@@ -236,6 +260,7 @@ async function refreshFiveMinuteStats(){
   const response=await fetch("https://fzoxcassagaafiyiqxsi.supabase.co/functions/v1/frank-trade-stats",{method:"GET",cache:"no-store"});
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||"Performance data unavailable");
+  applyCooldown(data);
   $("fiveTotal").textContent=String(data.total_trades);
   $("fiveWins").textContent=String(data.wins);
   $("fiveLosses").textContent=String(data.losses);
@@ -389,7 +414,7 @@ function startScanner(){
  scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Reconnecting automatically…";if(autoConnectEnabled){scanReconnectTimer=setTimeout(()=>startScanner(),5000)}}};
 }
-window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000);setInterval(updateTradeCountdowns,1000)});
+window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000);setInterval(updateTradeCountdowns,1000);setInterval(renderCooldown,1000)});
 </script>
 <script>
 (()=>{
