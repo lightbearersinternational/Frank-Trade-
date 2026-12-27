@@ -82,36 +82,19 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
  .trade-item .muted{font-size:10px}
 }
 
+.trade-countdown{display:inline-flex;margin-top:8px;padding:5px 9px;border-radius:8px;background:rgba(245,199,107,.12);border:1px solid rgba(245,199,107,.3);color:var(--gold);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}.trade-countdown.expired{background:rgba(145,163,189,.1);border-color:rgba(145,163,189,.2);color:var(--muted)}
+@media(max-width:560px){.trade-countdown{font-size:11px}}
 </style></head>
 <body><main>
 <header class="top"><div class="brand">FRANK <span>TRADE</span></div><div class="pill">DEMO ONLY · NO REAL FUNDS</div><button id="installApp" type="button" hidden style="width:auto;margin:0;padding:9px 12px;font-size:12px">Install app</button></header>
-<h1>Deriv Options Dashboard</h1><p class="sub">Synthetic markets · 5-minute contracts · Demo-first testing</p>
-<div class="notice"><b>SERVER AUTO-TRADING: ENABLED (DEMO ONLY).</b> The server worker scans synthetic markets and can place Deriv demo contracts when the strict entry rules pass. This dashboard's browser connection is for viewing account activity; it does not itself place orders. Maximum 3 simultaneous open trades, $1 stake each, 5-minute duration. Real accounts are rejected by the server. If the status on your screen does not show enabled, reload the dashboard using the production link.</div>
+<h1>Frank Trade</h1><p class="sub">Synthetic markets · 5-minute contracts</p>
 <section class="dashboard-grid">
 <div class="card"><div class="label">CONNECTION</div><div class="value" id="connection">Not connected</div><div class="status"><span class="dot" id="dot"></span><span id="detail">Waiting for secure server setup</span></div></div>
 <div class="card"><div class="label">VERIFIED DEMO BALANCE</div><div class="value" id="balance">—</div><div class="small" id="currency">Only shown after Deriv verification</div></div>
 <div class="card"><div class="label">MARKET TYPE</div><div class="value">Synthetic</div><div class="small">Underlying will be selected from Deriv's available contracts.</div></div>
 <div class="card"><div class="label">CONTRACT DURATION</div><div class="value">5 minutes</div><div class="small">Initial test configuration</div></div>
-<div class="card wide" id="accountControls"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Automatic demo reconnection is enabled when this page opens.</div><button id="check" class="secondary" onclick="checkAccount()">Reconnect / refresh account</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button><button id="enableAlerts" onclick="enableTradeAlerts()">Enable trade sound & notifications</button><div class="small" id="alertStatus">Trade alerts are off until enabled on this device.</div></div>
+<div class="card wide" id="accountControls"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Connected automatically · reconnect enabled</div><button id="check" class="secondary" onclick="checkAccount()">Check Deriv connection</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button><button id="enableAlerts" onclick="enableTradeAlerts()">Enable trade sound & notifications</button><div class="small" id="alertStatus">Trade alerts are off until enabled on this device.</div></div>
 
-<div class="card wide" id="marketScanner">
- <div class="scanhead"><div><div class="label">AI MARKET SCANNER</div><div class="value" style="font-size:21px">Synthetic indices · read-only</div><div class="small">Live market data, contract availability and transparent trend measurements.</div></div><span class="pill">NO ORDERS</span></div>
- <div class="actions"><button id="scanStart" onclick="startScanner()">Start AI scanner</button><button id="scanStop" class="secondary" onclick="stopScanner()" disabled>Stop scanner</button></div>
- <div class="scanstatus" id="scanStatus">Scanner stopped. Start to discover active synthetic markets.</div>
- <div class="scanlist" id="scanList"><div class="symbol small">No market data yet.</div></div>
- <div class="notice" style="margin-bottom:0">Signals are experimental observations, not reliable predictions. The scanner does not place trades, request stakes, or use your demo balance. It runs only while this dashboard remains open.</div>
-</div>
-\n
-<div class="card wide" id="signalEngine">
- <div class="scanhead"><div><div class="label">PRECISION-FIRST SIGNAL ENGINE</div><div class="value" style="font-size:21px">Multi-confirmation analysis</div><div class="small">Completed 1-minute candles + 5-minute trend confirmation. Weak or incomplete setups are rejected.</div></div><span class="pill">ANALYSIS ONLY</span></div>
- <div class="grid" style="margin-top:12px">
-  <div class="card"><div class="label">SIGNAL POLICY</div><div class="value" style="font-size:18px">Strict / selective</div><div class="small">Trend, momentum and candle confirmation must agree.</div></div>
-  <div class="card"><div class="label">SIGNAL THRESHOLD</div><div class="value" style="font-size:18px">90 / 100</div><div class="small">A confluence score, not a probability of winning.</div></div>
- </div>
- <div class="scanstatus" id="signalStatus">Waiting for enough completed candles to calculate indicators.</div>
- <div class="scanlist" id="signalList"><div class="symbol small">No qualified setups yet.</div></div>
- <div class="notice" style="margin-bottom:0">Signals shown here are market analysis only. They are not recorded as trades and do not affect your Deriv balance.</div>
-</div>
 <div class="card wide" id="accountActivity">
  <div class="scanhead"><div><div class="label">ACTUAL DERIV DEMO ACTIVITY</div><div class="value" style="font-size:21px">Contracts and verified outcomes</div><div class="small">Read directly from your authenticated Deriv demo account — no local paper-trade entries.</div></div><span class="pill">DERIV ACCOUNT DATA</span></div>
  <div class="grid" style="margin-top:12px">
@@ -141,10 +124,6 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
  <div class="scanstatus" id="fiveStatsStatus">Waiting for server performance data.</div>
 </div>
 
-<div style="display:none" aria-hidden="true">
- <div id="analysedCount">0</div><div id="candidateCount">0</div><div id="openCount">0</div><div id="closedCount">0</div><div id="paperJournal"></div>
-</div>
-\n<div class="card wide" id="activityLog"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Automatic demo execution is managed by the secure server worker. Browser connection is for viewing verified Deriv activity.</div></div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
@@ -152,7 +131,7 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;let activityRefreshTimer=null;
 let tradeAlertsEnabled=false,audioContext=null,seenOpenContracts=new Set(),seenClosedContracts=new Set(),openSnapshotReady=false,closedSnapshotReady=false;
 const $=id=>document.getElementById(id);
-function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+"\n"+$("log").textContent}
+function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+""+$("log").textContent}
 function setStatus(ok,title,detail){$("connection").textContent=title;$("detail").textContent=detail;$("dot").className="dot "+(ok?"ok":"bad")}
 function playTradeAlert(){
  if(!tradeAlertsEnabled)return;
@@ -224,13 +203,25 @@ function makeFiveMinuteTradeRow(t){
  const state=String(t.status||"UNKNOWN").toUpperCase();
  const pl=Number(t.profit_loss||0);
  const settled=state==="WON"||state==="LOST";
+ const isOpen=["OPEN","PROPOSAL","BUY_CONFIRMED"].includes(state);
  const result=settled?((pl>=0?"+":"")+pl.toFixed(2)+" "+escapeHtml(t.currency||"USD")):"Awaiting settlement";
  const time=t.opened_at?new Date(t.opened_at).toLocaleString():"Time unavailable";
  const cls=state==="WON"?"win":state==="LOST"?"loss":"open";
  const market=escapeHtml(t.symbol||"Synthetic market");
  const direction=escapeHtml(t.contract_type||"");
  const contract=escapeHtml(t.deriv_contract_id||"Pending");
- return '<article class="trade-item"><div><strong>'+market+' · '+direction+'</strong><div class="muted">Contract '+contract+'</div><div class="muted">'+escapeHtml(time)+' · Stake '+Number(t.stake||0).toFixed(2)+' '+escapeHtml(t.currency||"USD")+'</div></div><div class="trade-result '+cls+'">'+result+'<div class="trade-state">'+escapeHtml(state)+'</div></div></article>';
+ const duration=Number(t.duration_seconds||300);
+ const expiry=t.opened_at?new Date(t.opened_at).getTime()+duration*1000:Date.now();
+ const timer=isOpen?'<div class="trade-countdown" data-expiry="'+expiry+'">Expires in 05:00</div>':"";
+ return '<article class="trade-item"><div><strong>'+market+' · '+direction+'</strong><div class="muted">Contract '+contract+'</div><div class="muted">'+escapeHtml(time)+' · Stake '+Number(t.stake||0).toFixed(2)+' '+escapeHtml(t.currency||"USD")+'</div>'+timer+'</div><div class="trade-result '+cls+'">'+result+'<div class="trade-state">'+escapeHtml(state)+'</div></div></article>';
+}
+function updateTradeCountdowns(){
+ document.querySelectorAll(".trade-countdown[data-expiry]").forEach(el=>{
+  const remaining=Math.max(0,Math.ceil((Number(el.dataset.expiry)-Date.now())/1000));
+  if(remaining<=0){el.textContent="Awaiting Deriv settlement";el.classList.add("expired");return}
+  const m=Math.floor(remaining/60),sec=remaining%60;
+  el.textContent="Expires in "+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+ });
 }
 function toggleFiveHistory(){
  const panel=$("fiveOlderHistory"),button=$("fiveHistoryButton");
@@ -260,7 +251,7 @@ async function refreshFiveMinuteStats(){
   $("fiveHistoryToggle").hidden=earlier.length===0;
   $("fiveHistoryCount").textContent=earlier.length+" older trade"+(earlier.length===1?"":"s")+" available";
   if(!earlier.length){$("fiveOlderHistory").hidden=true;$("fiveHistoryButton").textContent="Show older history"}
-  status.textContent="Updated "+new Date(data.updated_at).toLocaleString()+". Newest first. Only settled contracts count toward wins, losses, win rate and realized P/L.";
+  status.textContent="Updated "+new Date(data.updated_at).toLocaleTimeString()+". Only settled contracts count toward results.";updateTradeCountdowns();
  }catch(e){
   status.textContent="Could not refresh performance: "+e.message;
   if(latest&&!latest.children.length)latest.innerHTML='<div class="symbol small">History unavailable. Retry shortly.</div>';
@@ -271,10 +262,10 @@ async function connectDemo(){
  const account_id=$("accounts").value;if(!account_id)return;
  if(demoSocket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(demoSocket.readyState))return;
  if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
- $("connect").disabled=true;$("connect").textContent="Preparing…";
+ $("connect").disabled=true;$("connect").textContent="Connecting…";
  try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Demo connection failed");
  const ws=new WebSocket(d.websocket_url);demoSocket=ws;
- ws.onopen=()=>{reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}));refreshActualActivity();if(activityRefreshTimer)clearInterval(activityRefreshTimer);activityRefreshTimer=setInterval(refreshActualActivity,15000)};
+ ws.onopen=()=>{$("connect").textContent="Connected";reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}));refreshActualActivity();if(activityRefreshTimer)clearInterval(activityRefreshTimer);activityRefreshTimer=setInterval(refreshActualActivity,15000)};
  ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){const contracts=msg.portfolio.contracts||[];detectNewOpenContracts(contracts);renderActualOpen(contracts)}if(msg.msg_type==="profit_table"&&msg.profit_table){const transactions=msg.profit_table.transactions||[];detectNewClosedContracts(transactions);renderActualClosed(transactions)}}catch{}};
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
  ws.onclose=()=>{if(activityRefreshTimer){clearInterval(activityRefreshTimer);activityRefreshTimer=null}if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
@@ -398,7 +389,7 @@ function startScanner(){
  scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Reconnecting automatically…";if(autoConnectEnabled){scanReconnectTimer=setTimeout(()=>startScanner(),5000)}}};
 }
-window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);setTimeout(()=>{if(!scanRunning)startScanner()},1200);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000)});
+window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000);setInterval(updateTradeCountdowns,1000)});
 </script>
 <script>
 (()=>{
