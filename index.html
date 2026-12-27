@@ -123,6 +123,18 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
  <div class="scanstatus" id="fiveStatsStatus">Waiting for server performance data.</div>
 </div>
 
+<div class="card wide" id="marketScanner">
+ <div class="scanhead"><div><div class="label">LIVE INSTRUMENT SCANNER</div><div class="value" style="font-size:22px">Volatility · Boom · Crash</div><div class="small">Live public market observation. Contract eligibility is checked separately from trade execution.</div></div><span class="pill">MARKET MONITOR</span></div>
+ <div class="actions"><button id="scanStart" type="button" onclick="startScanner()">Start instrument scanner</button><button id="scanStop" class="secondary" type="button" onclick="stopScanner()" disabled>Stop scanner</button></div>
+ <div class="scanstatus" id="scanStatus">Scanner starts automatically when the dashboard loads.</div>
+ <div class="scanlist" id="scanList"><div class="symbol small">Waiting for instrument discovery…</div></div>
+ <div class="label" style="margin-top:18px">QUALIFIED SIGNALS · ANALYSIS ONLY</div><div class="scanstatus" id="signalStatus">Waiting for market data.</div>
+ <div class="scanlist" id="signalList"><div class="symbol small">No signal data yet.</div></div>
+ <div class="label" style="margin-top:18px">LOCAL SIGNAL JOURNAL · NOT ORDERS</div>
+ <div class="small">These are dashboard-side observations only. Only contracts confirmed by Deriv in the server trade history count as executed trades.</div>
+ <div class="performance-metrics"><div class="metric"><div class="label">Analysed</div><div class="value" id="analysedCount">0</div></div><div class="metric"><div class="label">Candidates</div><div class="value" id="candidateCount">0</div></div><div class="metric"><div class="label">Open paper records</div><div class="value" id="openCount">0</div></div><div class="metric"><div class="label">Closed paper records</div><div class="value" id="closedCount">0</div></div></div>
+ <div class="trade-list" id="paperJournal"><div class="symbol small">No local signal records yet.</div></div>
+</div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
@@ -408,7 +420,7 @@ function startScanner(){
  scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Reconnecting automatically…";if(autoConnectEnabled){scanReconnectTimer=setTimeout(()=>startScanner(),5000)}}};
 }
-window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000);setInterval(updateTradeCountdowns,1000);setInterval(renderCooldown,1000)});
+window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);refreshFiveMinuteStats();setInterval(refreshFiveMinuteStats,30000);setInterval(updateTradeCountdowns,1000);setInterval(renderCooldown,1000);setTimeout(()=>startScanner(),700)});
 </script>
 <script>
 (()=>{
