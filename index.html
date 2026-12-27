@@ -33,6 +33,19 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
  <div class="scanlist" id="scanList"><div class="symbol small">No market data yet.</div></div>
  <div class="notice" style="margin-bottom:0">Signals are experimental observations, not reliable predictions. The scanner does not place trades, request stakes, or use your demo balance. It runs only while this dashboard remains open.</div>
 </div>
+\n
+<div class="card wide">
+ <div class="scanhead"><div><div class="label">PRECISION-FIRST SIGNAL ENGINE</div><div class="value" style="font-size:21px">Multi-confirmation analysis</div><div class="small">Completed 1-minute candles + live tick confirmation. Weak or incomplete setups are rejected.</div></div><span class="pill">PAPER ONLY</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div class="card"><div class="label">SIGNAL POLICY</div><div class="value" style="font-size:18px">Strict / selective</div><div class="small">No signal unless minimum history, trend, momentum and volatility checks agree.</div></div>
+  <div class="card"><div class="label">SIGNAL THRESHOLD</div><div class="value" style="font-size:18px">85 / 100</div><div class="small">A research threshold, not a proven probability of winning.</div></div>
+ </div>
+ <div class="scanstatus" id="signalStatus">Waiting for enough completed candles to calculate indicators.</div>
+ <div class="scanlist" id="signalList"><div class="symbol small">No qualified setups yet. No trade is being placed.</div></div>
+ <div class="label" style="margin-top:16px">PAPER-TRADE JOURNAL · 5-MINUTE OUTCOMES</div>
+ <div class="scanlist" id="paperJournal"><div class="symbol small">No simulated signals recorded.</div></div>
+ <div class="notice" style="margin-bottom:0">Paper results are not live trading results. A signal is only a test candidate. Automatic buying remains disabled until the strategy is tested across a meaningful sample and risk controls are independently verified.</div>
+</div>
 \n<div class="card wide"><div class="label">ACTIVITY / SAFETY LOG</div><div class="log" id="log">Dashboard loaded. Execution is disabled by default.</div></div>
 </section>
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
@@ -67,7 +80,61 @@ async function connectDemo(){
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
 }
 
-let marketSocket=null,scanTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
+
+const paperTrades=[];const lastSignalAt=new Map();const signalCooldownMs=5*60*1000;
+function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
+function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else loss+=-d}if(losses===0)return 100;return 100-(100/(1+gains/losses))}
+function analyseMarket(m){
+ const c=m.candles||[];if(c.length<60)return {state:"WAIT",reason:"Need at least 60 completed one-minute candles"};
+ const closes=c.map(x=>Number(x.close)).filter(Number.isFinite);if(closes.length<60)return {state:"WAIT",reason:"Insufficient valid candle data"};
+ const e9=ema(closes,9),e21=ema(closes,21),e9prev=ema(closes.slice(0,-5),9),r=rsi(closes,14);
+ const last=c[c.length-1],prev=c[c.length-2],recent=c.slice(-5);
+ const ranges=recent.map(x=>Math.max(0,Number(x.high)-Number(x.low))).filter(Number.isFinite);
+ const atr=ranges.length?ranges.reduce((a,b)=>a+b,0)/ranges.length:0;
+ const px=closes[closes.length-1],atrPct=px?atr/px*100:0;
+ const bullish=e9>e21&&e9>e9prev&&px>e9&&r>=52&&r<=68&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3;
+ const bearish=e9<e21&&e9<e9prev&&px<e9&&r>=32&&r<=48&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3;
+ let score=0,reasons=[];
+ if(e9!==null&&e21!==null&&((bullish&&e9>e21)||(bearish&&e9<e21))){score+=25;reasons.push("9/21 EMA trend alignment")}
+ if((bullish&&e9>e9prev)||(bearish&&e9<e9prev)){score+=20;reasons.push("EMA slope confirms direction")}
+ if((bullish&&r>=52&&r<=68)||(bearish&&r>=32&&r<=48)){score+=20;reasons.push("RSI momentum in directional zone")}
+ if((bullish&&px>e9)||(bearish&&px<e9)){score+=15;reasons.push("Price confirms fast EMA")}
+ if((bullish&&recent.filter(x=>Number(x.close)>Number(x.open)).length>=3)||(bearish&&recent.filter(x=>Number(x.close)<Number(x.open)).length>=3)){score+=20;reasons.push("At least 3 of last 5 candles agree")}
+ const direction=bullish?"UP":bearish?"DOWN":null;
+ if(!direction)return {state:"NO TRADE",score,reason:"Trend, momentum and candle confirmation do not all agree",rsi:r,atrPct};
+ if(!Number.isFinite(atrPct)||atrPct<=0)return {state:"NO TRADE",score,reason:"Volatility data unavailable",rsi:r};
+ if(score<85)return {state:"NO TRADE",score,reason:"Confluence score below strict threshold",rsi:r};
+ return {state:"CANDIDATE",direction,score,reasons,rsi:r,atrPct,price:px,candleEpoch:Number(last.epoch||0)};
+}
+function updatePaperTrades(){
+ const now=Date.now();
+ for(const t of paperTrades){if(t.status==="OPEN"&&now>=t.expiresAt){const m=scanMarkets.get(t.symbol);const exit=m?.lastPrice;if(Number.isFinite(exit)){t.exit=exit;t.status="CLOSED";t.result=t.direction==="UP"?(exit>t.entry?"WIN":exit<t.entry?"LOSS":"FLAT"):(exit<t.entry?"WIN":exit>t.entry?"LOSS":"FLAT")}}}
+ renderJournal();
+}
+function renderJournal(){
+ const root=$("paperJournal");if(!paperTrades.length){root.innerHTML='<div class="symbol small">No simulated signals recorded.</div>';return}
+ root.innerHTML=paperTrades.slice(-12).reverse().map(t=>'<div class="symbol"><strong>'+escapeHtml(t.symbol)+' · '+t.direction+'</strong><div class="scanstatus">Entry '+t.entry+' · '+new Date(t.createdAt).toLocaleTimeString()+'</div><span class="tag">'+t.status+(t.result?' · '+t.result:'')+'</span></div>').join("");
+}
+function renderSignals(){
+ const root=$("signalList"),candidates=[];
+ for(const m of scanMarkets.values()){
+  const a=analyseMarket(m);m.analysis=a;
+  if(a.state==="CANDIDATE")candidates.push({m,a});
+ }
+ root.innerHTML=candidates.length?candidates.map(({m,a})=>'<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+a.direction+' · '+a.score+'/100</div><span class="tag '+(a.direction==="UP"?"up":"down")+'">PAPER SIGNAL CANDIDATE</span><div class="scanstatus">RSI '+a.rsi.toFixed(1)+' · EMA 9/21 aligned</div><div class="scanstatus">'+a.reasons.join(" · ")+'</div></div>').join(""):'<div class="symbol small">No setup currently meets all strict entry conditions. Staying out is intentional.</div>';
+ $("signalStatus").textContent="Analysing "+scanMarkets.size+" synthetic indices. Only completed candles count toward the signal.";
+}
+function maybePaperSignal(m){
+ const a=analyseMarket(m);m.analysis=a;
+ if(a.state!=="CANDIDATE")return;
+ const now=Date.now(),last=lastSignalAt.get(m.symbol)||0;if(now-last<signalCooldownMs)return;
+ if(paperTrades.some(t=>t.status==="OPEN"&&t.symbol===m.symbol))return;
+ lastSignalAt.set(m.symbol,now);
+ paperTrades.push({symbol:m.symbol,direction:a.direction,entry:m.lastPrice??a.price,createdAt:now,expiresAt:now+5*60*1000,status:"OPEN",score:a.score});
+ log("Paper signal: "+m.symbol+" "+a.direction+" score "+a.score+"/100. No order placed.");
+ renderJournal();renderSignals();
+}
+\nlet marketSocket=null,scanTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
 const PUB_WS="wss://api.derivws.com/trading/v1/options/ws/public";
 function scanSend(payload){if(!marketSocket||marketSocket.readyState!==1)throw new Error("Public market connection is not ready");const id=++scanReq;payload.req_id=id;marketSocket.send(JSON.stringify(payload));return id}
 function scanRender(){
@@ -104,13 +171,13 @@ function startScanner(){
    if(!selected.length){$("scanStatus").textContent="Connected, but no synthetic symbols were identified in the current response. Check API symbol metadata.";return}
    selected.forEach(x=>{
     const sym=x.underlying_symbol||x.symbol;if(!sym)return;
-    const m={symbol:sym,name:x.underlying_symbol_name||x.display_name||sym,pip:x.pip_size||x.pip||2,ticks:[],contracts:null};
+    const m={symbol:sym,name:x.underlying_symbol_name||x.display_name||sym,pip:x.pip_size||x.pip||2,ticks:[],candles:[],lastPrice:null,contracts:null};
     scanMarkets.set(sym,m);
     scanSend({contracts_for:sym});
-    scanSend({ticks_history:sym,count:100,end:"latest",style:"ticks"});
+    scanSend({ticks_history:sym,count:120,end:"latest",style:"candles",granularity:60});
     scanSend({ticks:sym,subscribe:1});
    });
-   $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Building tick history and checking contracts…";scanRender();
+   $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Loading 1-minute candles and checking contracts…";scanRender();
   }
   if(d.msg_type==="contracts_for"){
    const sym=d.echo_req?.contracts_for||d.underlying_symbol;
@@ -122,10 +189,10 @@ function startScanner(){
   }
   if(d.msg_type==="tick"&&d.tick){
    const sym=d.tick.symbol;const m=scanMarkets.get(sym);
-   if(m){const q=Number(d.tick.quote);if(Number.isFinite(q)){m.ticks.push(q);m.ticks=m.ticks.slice(-100);scanRender()}}
+   if(m){const q=Number(d.tick.quote);if(Number.isFinite(q)){m.lastPrice=q;m.ticks.push(q);m.ticks=m.ticks.slice(-100);scanRender();maybePaperSignal(m)}}
   }
  };
  marketSocket.onerror=()=>{$("scanStatus").textContent="Market WebSocket error. Check your connection and retry.";};
- marketSocket.onclose=()=>{if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
+ scanTimer=setInterval(updatePaperTrades,1000);\n marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
 }
 </script></body></html>
