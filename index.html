@@ -131,7 +131,7 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;let activityRefreshTimer=null;
 let tradeAlertsEnabled=false,audioContext=null,seenOpenContracts=new Set(),seenClosedContracts=new Set(),openSnapshotReady=false,closedSnapshotReady=false;
 const $=id=>document.getElementById(id);
-function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+""+$("log").textContent}
+function log(message){console.info("[Frank Trade]",message)}
 function setStatus(ok,title,detail){$("connection").textContent=title;$("detail").textContent=detail;$("dot").className="dot "+(ok?"ok":"bad")}
 function playTradeAlert(){
  if(!tradeAlertsEnabled)return;
