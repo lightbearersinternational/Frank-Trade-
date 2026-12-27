@@ -377,7 +377,7 @@ function startScanner(){
   if(d.msg_type==="active_symbols"){
    const all=d.active_symbols||[];
    const syn=all.filter(x=>/synthetic/i.test(String(x.market||"")+" "+String(x.submarket||"")+" "+String(x.market_display_name||"")+" "+String(x.submarket_display_name||"")));
-   const selected=syn.slice(0,12);
+   const selected=syn.filter(x=>/^(1HZ\\d+V|BOOM\\d+|CRASH\\d+)$/i.test(String(x.underlying_symbol||x.symbol||"")));
    if(!selected.length){$("scanStatus").textContent="Connected, but no synthetic symbols were identified in the current response. Check API symbol metadata.";return}
    selected.forEach(x=>{
     const sym=x.underlying_symbol||x.symbol;if(!sym)return;
@@ -388,7 +388,7 @@ function startScanner(){
     scanSend({ticks_history:sym,count:100,end:"latest",style:"candles",granularity:300});
     scanSend({ticks:sym,subscribe:1});
    });
-   $("scanStatus").textContent="Monitoring "+selected.length+" active synthetic indices. Loading 1-minute candles and checking contracts…";scanRender();
+   $("scanStatus").textContent="Monitoring "+selected.length+" active Volatility, Boom and Crash instruments. Loading 1-minute candles and checking five-minute contract eligibility…";scanRender();
   }
   if(d.msg_type==="contracts_for"){
    const sym=d.echo_req?.contracts_for||d.underlying_symbol;
