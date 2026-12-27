@@ -42,7 +42,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
  </div>
  <div class="scanstatus" id="signalStatus">Waiting for enough completed candles to calculate indicators.</div>
  <div class="scanlist" id="signalList"><div class="symbol small">No qualified setups yet. No trade is being placed.</div></div>
- <div class="label" style="margin-top:16px">PAPER-TRADE JOURNAL · 5-MINUTE OUTCOMES</div>
+ <div class="label" style="margin-top:16px">TRADE LIFECYCLE · PAPER SIMULATION ONLY</div><div class="grid" style="margin-top:10px"><div class="card"><div class="label">MARKETS ANALYSED</div><div class="value" id="analysedCount">0</div></div><div class="card"><div class="label">READY CANDIDATES</div><div class="value" id="candidateCount">0</div></div><div class="card"><div class="label">PAPER OPEN</div><div class="value" id="openCount">0</div></div><div class="card"><div class="label">CLOSED · WIN / LOSS</div><div class="value" id="closedCount">0 · 0W / 0L</div></div></div><div class="label" style="margin-top:16px">PAPER-TRADE HISTORY · 5-MINUTE OUTCOMES</div>
  <div class="scanlist" id="paperJournal"><div class="symbol small">No simulated signals recorded.</div></div>
  <div class="notice" style="margin-bottom:0">Paper results are not live trading results. A signal is only a test candidate. Automatic buying remains disabled until the strategy is tested across a meaningful sample and risk controls are independently verified.</div>
 </div>
@@ -83,7 +83,9 @@ async function connectDemo(){
 }
 
 
-const paperTrades=[];const lastSignalAt=new Map();const signalCooldownMs=5*60*1000;
+const PAPER_KEY="frank_trade_paper_journal_v2";const paperTrades=loadPaperTrades();const lastSignalAt=new Map();const signalCooldownMs=5*60*1000;let analysedCount=0;let candidateCount=0;
+function loadPaperTrades(){try{const data=JSON.parse(localStorage.getItem(PAPER_KEY)||"[]");return Array.isArray(data)?data:[]}catch{return []}}
+function savePaperTrades(){try{localStorage.setItem(PAPER_KEY,JSON.stringify(paperTrades.slice(-300)))}catch(e){log("Paper history could not be saved on this device: "+e.message)}}
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v}
 function rsi(values,period=14){if(values.length<=period)return null;let gains=0,losses=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else losses+=-d}if(losses===0)return 100;return 100-(100/(1+gains/losses))}
 function analyseMarket(m){
@@ -112,19 +114,22 @@ function analyseMarket(m){
 }
 function updatePaperTrades(){
  const now=Date.now();
- for(const t of paperTrades){if(t.status==="OPEN"&&now>=t.expiresAt){const m=scanMarkets.get(t.symbol);const exit=m?.lastPrice;if(Number.isFinite(exit)){t.exit=exit;t.status="CLOSED";t.result=t.direction==="UP"?(exit>t.entry?"WIN":exit<t.entry?"LOSS":"FLAT"):(exit<t.entry?"WIN":exit>t.entry?"LOSS":"FLAT")}}}
- renderJournal();
+ for(const t of paperTrades){if(t.status==="OPEN"&&now>=t.expiresAt){const m=scanMarkets.get(t.symbol);const exit=m?.lastPrice;if(Number.isFinite(exit)){t.exit=exit;t.closedAt=now;t.status="CLOSED";t.result=t.direction==="UP"?(exit>t.entry?"WIN":exit<t.entry?"LOSS":"FLAT"):(exit<t.entry?"WIN":exit>t.entry?"LOSS":"FLAT");t.note="Directional paper result only; not an options payout."}else{t.status="AWAITING_SETTLEMENT_PRICE";t.note="Expiry passed; waiting for next live tick."}}}
+ savePaperTrades();renderJournal();
 }
 function renderJournal(){
- const root=$("paperJournal");if(!paperTrades.length){root.innerHTML='<div class="symbol small">No simulated signals recorded.</div>';return}
- root.innerHTML=paperTrades.slice(-12).reverse().map(t=>'<div class="symbol"><strong>'+escapeHtml(t.symbol)+' · '+t.direction+'</strong><div class="scanstatus">Entry '+t.entry+' · '+new Date(t.createdAt).toLocaleTimeString()+'</div><span class="tag">'+t.status+(t.result?' · '+t.result:'')+'</span></div>').join("");
+ const root=$("paperJournal");const wins=paperTrades.filter(t=>t.result==="WIN").length,losses=paperTrades.filter(t=>t.result==="LOSS").length,closed=paperTrades.filter(t=>["CLOSED","AWAITING_SETTLEMENT_PRICE"].includes(t.status)).length,opened=paperTrades.filter(t=>t.status==="OPEN").length;
+ $("analysedCount").textContent=analysedCount;$("candidateCount").textContent=candidateCount;$("openCount").textContent=opened;$("closedCount").textContent=closed+" · "+wins+"W / "+losses+"L";
+ if(!paperTrades.length){root.innerHTML='<div class="symbol small">No paper signals recorded yet.</div>';return}
+ root.innerHTML=paperTrades.slice(-30).reverse().map(t=>'<div class="symbol"><strong>'+escapeHtml(t.symbol)+' · '+t.direction+'</strong><div class="scanstatus">Signal '+new Date(t.createdAt).toLocaleString()+' · Entry '+Number(t.entry).toFixed(4)+'</div><div class="scanstatus">Score '+t.score+'/100 · 5-minute simulated duration</div><span class="tag">'+t.status+(t.result?' · '+t.result:'')+'</span><div class="scanstatus">'+(t.exit!==undefined?"Exit "+Number(t.exit).toFixed(4):"Waiting for expiry / settlement")+(t.note?" · "+escapeHtml(t.note):"")+'</div></div>').join("");
 }
 function renderSignals(){
- const root=$("signalList"),candidates=[];
+ const root=$("signalList"),candidates=[];analysedCount=0;candidateCount=0;
  for(const m of scanMarkets.values()){
-  const a=analyseMarket(m);m.analysis=a;
-  if(a.state==="CANDIDATE")candidates.push({m,a});
+  const a=analyseMarket(m);m.analysis=a;analysedCount++;
+  if(a.state==="CANDIDATE"){candidates.push({m,a});candidateCount++}
  }
+ renderJournal();
  root.innerHTML=candidates.length?candidates.map(({m,a})=>'<div class="symbol"><strong>'+escapeHtml(m.name)+'</strong><span class="tag">'+escapeHtml(m.symbol)+'</span><div class="price">'+a.direction+' · '+a.score+'/100</div><span class="tag '+(a.direction==="UP"?"up":"down")+'">PAPER SIGNAL CANDIDATE</span><div class="scanstatus">RSI '+a.rsi.toFixed(1)+' · EMA 9/21 aligned</div><div class="scanstatus">'+a.reasons.join(" · ")+'</div></div>').join(""):'<div class="symbol small">No setup currently meets all strict entry conditions. Staying out is intentional.</div>';
  $("signalStatus").textContent="Analysing "+scanMarkets.size+" synthetic indices. Only completed candles count toward the signal.";
 }
@@ -134,7 +139,7 @@ function maybePaperSignal(m){
  const now=Date.now(),last=lastSignalAt.get(m.symbol)||0;if(now-last<signalCooldownMs)return;
  if(paperTrades.some(t=>t.status==="OPEN"&&t.symbol===m.symbol))return;
  lastSignalAt.set(m.symbol,now);
- paperTrades.push({symbol:m.symbol,direction:a.direction,entry:m.lastPrice??a.price,createdAt:now,expiresAt:now+5*60*1000,status:"OPEN",score:a.score});
+ paperTrades.push({symbol:m.symbol,direction:a.direction,entry:m.lastPrice??a.price,createdAt:now,expiresAt:now+5*60*1000,status:"OPEN",score:a.score,note:"Paper entry only. No Deriv order was placed."});savePaperTrades();
  log("Paper signal: "+m.symbol+" "+a.direction+" score "+a.score+"/100. No order placed.");
  renderJournal();renderSignals();
 }
