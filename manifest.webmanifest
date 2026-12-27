@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Frank Trade",
+  "short_name": "Frank Trade",
+  "description": "Frank Trade demo trading monitor and alerts",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#08131f",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
