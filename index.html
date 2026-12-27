@@ -377,7 +377,7 @@ function startScanner(){
   if(d.msg_type==="active_symbols"){
    const all=d.active_symbols||[];
    const syn=all.filter(x=>/synthetic/i.test(String(x.market||"")+" "+String(x.submarket||"")+" "+String(x.market_display_name||"")+" "+String(x.submarket_display_name||"")));
-   const selected=syn.filter(x=>/^(1HZ\\d+V|BOOM\\d+|CRASH\\d+)$/i.test(String(x.underlying_symbol||x.symbol||"")));
+   const selected=syn.filter(x=>/^(1HZ\d+V|BOOM\d+|CRASH\d+)$/i.test(String(x.underlying_symbol||x.symbol||"")));
    if(!selected.length){$("scanStatus").textContent="Connected, but no synthetic symbols were identified in the current response. Check API symbol metadata.";return}
    selected.forEach(x=>{
     const sym=x.underlying_symbol||x.symbol;if(!sym)return;
