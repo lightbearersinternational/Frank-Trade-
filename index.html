@@ -32,7 +32,6 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 .dashboard-grid>.wide{grid-column:1/-1}
 .dashboard-grid>.card#accountControls{order:1}
 .dashboard-grid>.card#fiveMinutePerformance{order:2}
-.dashboard-grid>.card#accountActivity{order:3}
 .dashboard-grid>.card#signalEngine{order:4}
 .dashboard-grid>.card#marketScanner{order:5}
 .dashboard-grid>.card#activityLog{order:6}
@@ -43,6 +42,7 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 #fiveMinutePerformance{background:linear-gradient(145deg,#152a3d,#111d2e 68%);border-color:#31516a}
 #fiveMinutePerformance .scanhead{align-items:flex-start}
 #fiveMinutePerformance .scanhead>.pill{flex-shrink:0}
+.focus-test-panel{margin-top:14px;padding:15px;border:1px solid rgba(245,199,107,.32);border-radius:14px;background:rgba(83,62,22,.13)}.focus-test-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.focus-test-title{font-size:18px;font-weight:850;margin:5px 0}.focus-test-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:13px}.focus-test-metrics>div{padding:10px;border-radius:10px;background:rgba(5,14,26,.45);min-width:0}.focus-test-metrics strong{display:block;font-size:21px;margin-top:5px;font-variant-numeric:tabular-nums}.focus-test-panel #focusTestStatus{margin-top:10px}@media(max-width:560px){.focus-test-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .performance-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
 .performance-metrics .metric{background:rgba(5,14,26,.48);border:1px solid rgba(145,163,189,.16);border-radius:14px;padding:14px;min-width:0}
 .performance-metrics .metric .value{font-size:clamp(22px,3vw,29px);margin-top:7px}
@@ -62,7 +62,6 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 .history-toggle .small{font-size:12px}
 .history-toggle button{width:auto;margin:0;padding:9px 13px;font-size:12px}
 #fiveStatsStatus{font-size:11px;margin-top:13px}
-#actualClosedContracts{max-height:230px;overflow-y:auto}
 #scanList,#signalList{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 @media(max-width:720px){
  main{padding:18px 13px 40px}
@@ -96,21 +95,19 @@ h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.8px;margin:4px 0 6px}
 <div class="card"><div class="label">CONTRACT DURATION</div><div class="value">5 minutes</div><div class="small">Initial test configuration</div></div>
 <div class="card wide" id="accountControls"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Connected automatically · reconnect enabled</div><button id="check" class="secondary" onclick="checkAccount()">Check Deriv connection</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button><button id="enableAlerts" onclick="enableTradeAlerts()">Enable trade sound & notifications</button><div class="small" id="alertStatus">Trade alerts are off until enabled on this device.</div></div>
 
-<div class="card wide" id="accountActivity">
- <div class="scanhead"><div><div class="label">ACTUAL DERIV DEMO ACTIVITY</div><div class="value" style="font-size:21px">Contracts and verified outcomes</div><div class="small">Read directly from your authenticated Deriv demo account — no local paper-trade entries.</div></div><span class="pill">DERIV ACCOUNT DATA</span></div>
- <div class="grid" style="margin-top:12px">
-  <div class="card"><div class="label">OPEN CONTRACTS</div><div class="value" id="actualOpenCount">—</div></div>
-  <div class="card"><div class="label">CLOSED CONTRACTS LOADED</div><div class="value" id="actualClosedCount">—</div></div>
-  <div class="card"><div class="label">REALIZED PROFIT / LOSS</div><div class="value" id="actualNetProfit">—</div></div>
-  <div class="card"><div class="label">DERIV ACTIVITY STATUS</div><div class="value" id="actualActivityStatus" style="font-size:18px">Waiting</div></div>
- </div>
- <div class="label" style="margin-top:14px">OPEN DERIV CONTRACTS</div><div class="scanlist" id="actualOpenContracts"><div class="symbol small">Waiting for authenticated account data.</div></div>
- <div class="label" style="margin-top:14px">CLOSED DERIV CONTRACTS · ACTUAL RESULTS</div><div class="scanlist" id="actualClosedContracts"><div class="symbol small">Waiting for Deriv profit table.</div></div>
-</div>
-
 <div class="card wide" id="fiveMinutePerformance">
  <div class="scanhead"><div><div class="label">STRATEGY PERFORMANCE</div><div class="value" style="font-size:23px">5-minute trading results</div><div class="small">Verified Deriv demo contracts placed by the server worker. Only 300-second trades are included here.</div></div><span class="pill">5M · DEMO</span></div>
  <div class="cooldown-panel" id="cooldownPanel"><div class="cooldown-top"><div><div class="label">TRADING PAUSE</div><div class="cooldown-title" id="cooldownTitle">Checking loss protection…</div></div><span class="cooldown-pill" id="cooldownBadge">CHECKING</span></div><div class="cooldown-times" id="cooldownTimes">Checking the current protection timer.</div><div class="cooldown-count" id="cooldownCountdown">—</div></div>
+ <div class="focus-test-panel">
+  <div class="focus-test-head"><div><div class="label">CURRENT MARKET TEST</div><div class="focus-test-title">1HZ100V · focused demo run</div><div class="small" id="focusTestPeriod">From 27 Dec 2026, 17:26 WAT · 20-trade review</div></div><span class="pill">100V ONLY</span></div>
+  <div class="focus-test-metrics">
+   <div><div class="label">TEST TRADES</div><strong id="focusTotal">—</strong></div>
+   <div><div class="label">WINS</div><strong id="focusWins">—</strong></div>
+   <div><div class="label">LOSSES</div><strong id="focusLosses">—</strong></div>
+   <div><div class="label">TEST NET P/L</div><strong id="focusNet">—</strong></div>
+  </div>
+  <div class="small" id="focusTestStatus">Loading focused test results…</div>
+ </div>
  <div class="performance-metrics">
   <div class="metric"><div class="label">Confirmed trades</div><div class="value" id="fiveTotal">—</div></div>
   <div class="metric"><div class="label">Wins</div><div class="value" id="fiveWins" style="color:var(--green)">—</div></div>
@@ -186,21 +183,6 @@ function refreshActualActivity(){
  if(!demoSocket||demoSocket.readyState!==WebSocket.OPEN)return;
  try{demoSocket.send(JSON.stringify({portfolio:1}));demoSocket.send(JSON.stringify({profit_table:1,description:1,limit:30,sort:"DESC"}));$("actualActivityStatus").textContent="Connected"}catch(e){$("actualActivityStatus").textContent="Refresh error"}
 }
-function renderActualOpen(contracts){
- $("actualOpenCount").textContent=contracts.length;
- const root=$("actualOpenContracts");
- if(!contracts.length){root.innerHTML='<div class="symbol small">No open Deriv contracts at this moment.</div>';return}
- root.innerHTML=contracts.map(c=>'<div class="symbol"><strong>'+escapeHtml(c.underlying_symbol||c.symbol||"Deriv contract")+' · '+escapeHtml(c.contract_type||"")+'</strong><div class="price">'+escapeHtml(c.contract_id||"")+'</div><div class="scanstatus">Buy price: '+Number(c.buy_price||0).toFixed(2)+' · P/L now: '+Number(c.profit||0).toFixed(2)+'</div><div class="scanstatus">Payout: '+Number(c.payout||0).toFixed(2)+' · '+escapeHtml(c.currency||"")+'</div><span class="tag">OPEN · LIVE DERIV POSITION</span></div>').join("");
-}
-function renderActualClosed(transactions){
- $("actualClosedCount").textContent=transactions.length;
- const root=$("actualClosedContracts");
- const net=transactions.reduce((s,t)=>s+(Number(t.sell_price||0)-Number(t.buy_price||0)),0);
- $("actualNetProfit").textContent=(net>=0?"+":"")+net.toFixed(2);
- if(!transactions.length){root.innerHTML='<div class="symbol small">No closed contracts in the latest Deriv profit-table response.</div>';return}
- root.innerHTML=transactions.map(t=>{const pl=Number(t.sell_price||0)-Number(t.buy_price||0);const when=t.sell_time?new Date(Number(t.sell_time)*1000).toLocaleString():"";return '<div class="symbol"><strong>'+escapeHtml(t.underlying_symbol||"Deriv contract")+' · '+escapeHtml(t.contract_type||"")+'</strong><div class="scanstatus">Contract ID: '+escapeHtml(t.contract_id||"")+' · '+escapeHtml(when)+'</div><div class="price">'+(pl>=0?"+":"")+pl.toFixed(2)+' '+escapeHtml(t.currency||"")+'</div><span class="tag '+(pl>=0?"up":"down")+'">DERIV CLOSED RESULT</span><div class="scanstatus">Buy '+Number(t.buy_price||0).toFixed(2)+' · Sell '+Number(t.sell_price||0).toFixed(2)+'</div></div>'}).join("");
-}
-
 function makeFiveMinuteTradeRow(t){
  const state=String(t.status||"UNKNOWN").toUpperCase();
  const pl=Number(t.profit_loss||0);
@@ -261,6 +243,15 @@ async function refreshFiveMinuteStats(){
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||"Performance data unavailable");
   applyCooldown(data);
+   const focus=data.focused_test||{};
+   $("focusTotal").textContent=String(focus.settled??0);
+   $("focusWins").textContent=String(focus.wins??0);
+   $("focusLosses").textContent=String(focus.losses??0);
+   const focusNet=Number(focus.net_profit_loss||0);
+   $("focusNet").textContent=(focusNet>=0?"+":"")+focusNet.toFixed(2)+" USD";
+   $("focusNet").style.color=focusNet>=0?"var(--green)":"var(--red)";
+   $("focusTestStatus").textContent=String(focus.open??0)+" open · "+Number(focus.win_rate||0).toFixed(1)+"% settled win rate · review after 20 settled trades.";
+
   $("fiveTotal").textContent=String(data.total_trades);
   $("fiveWins").textContent=String(data.wins);
   $("fiveLosses").textContent=String(data.losses);
@@ -291,7 +282,7 @@ async function connectDemo(){
  try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Demo connection failed");
  const ws=new WebSocket(d.websocket_url);demoSocket=ws;
  ws.onopen=()=>{$("connect").textContent="Connected";reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}));refreshActualActivity();if(activityRefreshTimer)clearInterval(activityRefreshTimer);activityRefreshTimer=setInterval(refreshActualActivity,15000)};
- ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){const contracts=msg.portfolio.contracts||[];detectNewOpenContracts(contracts);renderActualOpen(contracts)}if(msg.msg_type==="profit_table"&&msg.profit_table){const transactions=msg.profit_table.transactions||[];detectNewClosedContracts(transactions);renderActualClosed(transactions)}}catch{}};
+ ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}if(msg.msg_type==="portfolio"&&msg.portfolio){const contracts=msg.portfolio.contracts||[];detectNewOpenContracts(contracts)}if(msg.msg_type==="profit_table"&&msg.profit_table){const transactions=msg.profit_table.transactions||[];detectNewClosedContracts(transactions)}}catch{}};
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
  ws.onclose=()=>{if(activityRefreshTimer){clearInterval(activityRefreshTimer);activityRefreshTimer=null}if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
