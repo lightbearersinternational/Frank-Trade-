@@ -136,7 +136,7 @@ function maybePaperSignal(m){
  renderJournal();renderSignals();
 }
 
-let marketSocket=null,scanTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
+let marketSocket=null,scanTimer=null,scanRefreshTimer=null,scanReq=100,scanMarkets=new Map(),scanPending=new Map(),scanRunning=false;
 const PUB_WS="wss://api.derivws.com/trading/v1/options/ws/public";
 function scanSend(payload){if(!marketSocket||marketSocket.readyState!==1)throw new Error("Public market connection is not ready");const id=++scanReq;payload.req_id=id;marketSocket.send(JSON.stringify(payload));return id}
 function scanRender(){
@@ -154,7 +154,7 @@ function scanRender(){
 }
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function stopScanner(){
- scanRunning=false;if(scanTimer)clearInterval(scanTimer);scanTimer=null;
+ scanRunning=false;if(scanTimer)clearInterval(scanTimer);scanTimer=null;if(scanRefreshTimer)clearInterval(scanRefreshTimer);scanRefreshTimer=null;
  if(marketSocket){try{marketSocket.close()}catch{}marketSocket=null}
  $("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Scanner stopped. No trades were placed.";
 }
@@ -196,7 +196,7 @@ function startScanner(){
   }
  };
  marketSocket.onerror=()=>{$("scanStatus").textContent="Market WebSocket error. Check your connection and retry.";};
- scanTimer=setInterval(updatePaperTrades,1000);
- marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
+ scanTimer=setInterval(updatePaperTrades,1000);\n scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
+ marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
 }
 </script></body></html>
