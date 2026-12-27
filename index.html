@@ -196,7 +196,8 @@ function startScanner(){
   }
  };
  marketSocket.onerror=()=>{$("scanStatus").textContent="Market WebSocket error. Check your connection and retry.";};
- scanTimer=setInterval(updatePaperTrades,1000);\n scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
+ scanTimer=setInterval(updatePaperTrades,1000);
+ scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
 }
 </script></body></html>
