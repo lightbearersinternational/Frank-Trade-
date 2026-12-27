@@ -24,7 +24,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <div class="card"><div class="label">VERIFIED DEMO BALANCE</div><div class="value" id="balance">—</div><div class="small" id="currency">Only shown after Deriv verification</div></div>
 <div class="card"><div class="label">MARKET TYPE</div><div class="value">Synthetic</div><div class="small">Underlying will be selected from Deriv's available contracts.</div></div>
 <div class="card"><div class="label">CONTRACT DURATION</div><div class="value">5 minutes</div><div class="small">Initial test configuration</div></div>
-<div class="card wide"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><button id="check" onclick="checkAccount()">Check Deriv connection</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Prepare demo session</button></div>
+<div class="card wide"><div class="label">DEMO ACCOUNT</div><select id="accounts" disabled><option>No verified demo account yet</option></select><div class="small" id="autoConnectNote">Automatic demo reconnection is enabled when this page opens.</div><button id="check" class="secondary" onclick="checkAccount()">Reconnect / refresh account</button><button id="connect" class="secondary" onclick="connectDemo()" disabled>Reconnect now</button></div>
 
 <div class="card wide">
  <div class="scanhead"><div><div class="label">AI MARKET SCANNER</div><div class="value" style="font-size:21px">Synthetic indices · read-only</div><div class="small">Live market data, contract availability and transparent trend measurements.</div></div><span class="pill">NO ORDERS</span></div>
@@ -51,7 +51,7 @@ select{width:100%;margin-top:9px;padding:12px;border-radius:10px;border:1px soli
 <p class="foot">Frank Trade · Private demo testing prototype · Keep your Deriv PAT secret.</p>
 </main>
 <script>
-let verifiedAccounts=[];
+let verifiedAccounts=[];let demoSocket=null;let reconnectTimer=null;let reconnectDelay=3000;let autoConnectEnabled=true;
 const $=id=>document.getElementById(id);
 function log(message){$("log").textContent=new Date().toLocaleTimeString()+" — "+message+"\n"+$("log").textContent}
 function setStatus(ok,title,detail){$("connection").textContent=title;$("detail").textContent=detail;$("dot").className="dot "+(ok?"ok":"bad")}
@@ -64,19 +64,21 @@ async function checkAccount(){
   $("accounts").innerHTML="";
   verifiedAccounts.forEach(a=>{const o=document.createElement("option");o.value=a.account_id;o.textContent=a.account_id+" · "+a.currency+" · DEMO";$("accounts").appendChild(o)});
   const a=verifiedAccounts[0];$("balance").textContent=Number(a.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=a.currency+" · Verified demo account";
-  $("accounts").disabled=false;$("connect").disabled=false;setStatus(true,"Demo verified","Real accounts are excluded");log("Verified "+verifiedAccounts.length+" active demo account(s).");
+  $("accounts").disabled=false;$("connect").disabled=false;setStatus(true,"Demo verified","Real accounts are excluded");log("Verified "+verifiedAccounts.length+" active demo account(s).");if(autoConnectEnabled)connectDemo();
  }catch(e){verifiedAccounts=[];$("balance").textContent="—";$("currency").textContent="No verified demo balance";$("connect").disabled=true;setStatus(false,"Not connected",e.message);log(e.message)}
  finally{$("check").disabled=false;$("check").textContent="Check Deriv connection"}
 }
 async function connectDemo(){
  const account_id=$("accounts").value;if(!account_id)return;
+ if(demoSocket&&[WebSocket.OPEN,WebSocket.CONNECTING].includes(demoSocket.readyState))return;
+ if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  $("connect").disabled=true;$("connect").textContent="Preparing…";
  try{const r=await fetch("/api/demo-otp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account_id})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Demo connection failed");
- const ws=new WebSocket(d.websocket_url);
- ws.onopen=()=>{setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}))};
+ const ws=new WebSocket(d.websocket_url);demoSocket=ws;
+ ws.onopen=()=>{reconnectDelay=3000;setStatus(true,"Demo session ready","Authenticated demo WebSocket connected");$("autoConnectNote").textContent="Connected automatically · reconnect enabled";log("Demo WebSocket connected. No trades have been placed.");ws.send(JSON.stringify({balance:1,subscribe:1}))};
  ws.onmessage=ev=>{try{const msg=JSON.parse(ev.data);if(msg.error){log("Deriv message: "+msg.error.message);return}if(msg.msg_type==="balance"&&msg.balance){$("balance").textContent=Number(msg.balance.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});$("currency").textContent=msg.balance.currency+" · Live demo balance"}}catch{}};
  ws.onerror=()=>{setStatus(false,"Connection error","Demo WebSocket error");log("WebSocket error")};
- ws.onclose=()=>{setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Prepare demo session";log("Demo WebSocket closed")};
+ ws.onclose=()=>{if(demoSocket===ws)demoSocket=null;setStatus(false,"Disconnected","Demo WebSocket closed");$("connect").disabled=false;$("connect").textContent="Reconnect now";log("Demo WebSocket closed");if(autoConnectEnabled){$("autoConnectNote").textContent="Connection lost · attempting automatic reconnection";reconnectTimer=setTimeout(()=>checkAccount(),reconnectDelay);reconnectDelay=Math.min(reconnectDelay*2,30000)}};
  }catch(e){log(e.message);setStatus(false,"Not connected",e.message);$("connect").disabled=false;$("connect").textContent="Prepare demo session"}
 }
 
@@ -201,4 +203,5 @@ function startScanner(){
  scanRefreshTimer=setInterval(()=>{if(!scanRunning||!marketSocket||marketSocket.readyState!==1)return;for(const m of scanMarkets.values()){scanSend({ticks_history:m.symbol,count:120,end:"latest",style:"candles",granularity:60});scanSend({ticks_history:m.symbol,count:100,end:"latest",style:"candles",granularity:300})}},60000);
  marketSocket.onclose=()=>{if(scanTimer){clearInterval(scanTimer);scanTimer=null}if(scanRefreshTimer){clearInterval(scanRefreshTimer);scanRefreshTimer=null}if(scanRunning){scanRunning=false;$("scanStart").disabled=false;$("scanStop").disabled=true;$("scanStatus").textContent="Market connection closed. Restart the scanner to continue."}};
 }
+window.addEventListener("DOMContentLoaded",()=>{setTimeout(()=>checkAccount(),250);setTimeout(()=>{if(!scanRunning)startScanner()},1200)});
 </script></body></html>
