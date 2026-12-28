@@ -76,7 +76,7 @@ def trend_features(df: pd.DataFrame, prefix: str) -> pd.DataFrame:
     x[f"{prefix}_structure"] = np.select(
         [df["close"] > prior_high, df["close"] < prior_low], [1, -1], default=0
     )
-    return x.shift(1)  # only use a fully completed higher-timeframe candle
+    return x  # merge_asof only exposes the latest fully completed HTF candle
 
 
 def session_name(ts: pd.Timestamp) -> str | None:
