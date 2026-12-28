@@ -44,7 +44,7 @@ Gold requires its broker-specific contract specification and costs; do not reuse
 3. Compare reversal vs breakout-retest and London-open vs overlap independently.
 4. Stress costs upward and repeat across more than one broker feed if possible.
 5. Only after the historical engine passes should a separate MT5 demo EA/observer be built.
-6. No real-money execution is part of this project.
+6. No real-money execution is part of this project.\n\n## Cloud data run\n\nThe `.github/workflows/forex-historical-research.yml` workflow downloads matched Dukascopy BID and ASK M1 candles for EUR/USD and GBP/USD, derives observed opening spread, runs the backtests, and uploads JSON reports as a GitHub Actions artifact. It is a manual workflow and must be enabled on the repository's default branch before it can be launched from the Actions tab.
 
 ## Important limitations of this initial engine
 
