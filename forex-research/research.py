@@ -45,11 +45,18 @@ def load_m1(path: str) -> pd.DataFrame:
     return out
 
 
-def resample_ohlc(df: pd.DataFrame, rule: str) -> pd.DataFrame:
+def resample_ohlc(df: pd.DataFrame, rule: str, timestamp_mode: str) -> pd.DataFrame:
     agg = {"open": "first", "high": "max", "low": "min", "close": "last"}
     if "spread" in df.columns:
         agg["spread"] = "mean"
-    return df.resample(rule, label="right", closed="right").agg(agg).dropna(subset=["open", "high", "low", "close"])
+    if timestamp_mode == "open":
+        # MT5-style timestamps mark each M1 candle's opening time.
+        out = df.resample(rule, label="left", closed="left").agg(agg)
+        out.index = out.index + pd.Timedelta(rule)
+    else:
+        # Some vendors timestamp candles by their closing time.
+        out = df.resample(rule, label="right", closed="right").agg(agg)
+    return out.dropna(subset=["open", "high", "low", "close"])
 
 
 def atr(df: pd.DataFrame, period: int = 14) -> pd.Series:
@@ -95,10 +102,10 @@ def session_name(ts: pd.Timestamp) -> str | None:
     return None
 
 
-def build_features(m1: pd.DataFrame) -> pd.DataFrame:
-    m5 = resample_ohlc(m1, "5min")
-    h1 = resample_ohlc(m1, "1h")
-    h4 = resample_ohlc(m1, "4h")
+def build_features(m1: pd.DataFrame, timestamp_mode: str) -> pd.DataFrame:
+    m5 = resample_ohlc(m1, "5min", timestamp_mode)
+    h1 = resample_ohlc(m1, "1h", timestamp_mode)
+    h4 = resample_ohlc(m1, "4h", timestamp_mode)
 
     f = m5.copy()
     f["atr"] = atr(m5)
@@ -300,6 +307,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("csv", help="Broker-exported M1 OHLC CSV; timestamps must be UTC or include an offset.")
     ap.add_argument("--symbol", default="EURUSD")
+    ap.add_argument("--timestamp-mode", choices=["open", "close"], default="open",
+                    help="Whether CSV timestamps mark each M1 candle's opening or closing time; MT5 exports commonly use open time.")
     ap.add_argument("--pip-size", type=float, default=0.0001, help="EUR/USD and GBP/USD commonly use 0.0001; configure Gold separately.")
     ap.add_argument("--spread-pips", type=float, default=1.0)
     ap.add_argument("--slippage-pips", type=float, default=0.2, help="Per side.")
@@ -313,7 +322,7 @@ def main() -> None:
     args = ap.parse_args()
 
     m1 = load_m1(args.csv)
-    features = build_features(m1)
+    features = build_features(m1, args.timestamp_mode)
     trades = backtest(features, args)
     report = {
         "system": "Frank Forex Scalper V1",
@@ -324,6 +333,7 @@ def main() -> None:
         "data_start_utc": m1.index.min().isoformat(),
         "data_end_utc": m1.index.max().isoformat(),
         "timezone_note": "Session calculations use Europe/London and America/New_York IANA zones; displayed Lagos timestamps use Africa/Lagos.",
+        "timestamp_mode": args.timestamp_mode,
         "pivot_method": "Standard pivots calculated from the previous completed H1 candle; target levels frozen from the signal candle.",
         "sessions": ["London opening 08:00-10:00 London local", "dynamic London/New York active-session overlap"],
         "filters": "H1/H4 EMA trend alignment, confirmed completed-candle features, ATR volatility band, pivot reaction, M5 signal.",
