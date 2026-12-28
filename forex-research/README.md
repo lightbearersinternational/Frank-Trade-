@@ -23,7 +23,7 @@ Export **M1 candles** from the intended broker/MT5 terminal as CSV with these co
 
 `timestamp,open,high,low,close`
 
-Timestamps must be UTC or include an explicit timezone offset. An optional `spread` column is interpreted in **price units**, not pips.
+Timestamps must be UTC or include an explicit timezone offset. By default, timestamps are interpreted as each M1 candle's **opening time** (common in MT5 exports); the resampler moves aggregated bars to their correct closing times to avoid look-ahead. If your source timestamps candle closes instead, run with `--timestamp-mode close`. An optional `spread` column is interpreted in **price units**, not pips.
 
 Do not combine broker feeds or silently mix bid/ask candles. Record the broker, symbol specification, account currency, spread type and export period alongside each test.
 
@@ -31,7 +31,7 @@ Do not combine broker feeds or silently mix bid/ask candles. Record the broker, 
 
 ```bash
 python -m pip install -r requirements.txt
-python research.py EURUSD_M1.csv --symbol EURUSD --pip-size 0.0001 --spread-pips 0.8 --slippage-pips 0.1 --commission-per-lot 7 --output eurusd_report.json
+python research.py EURUSD_M1.csv --symbol EURUSD --timestamp-mode open --pip-size 0.0001 --spread-pips 0.8 --slippage-pips 0.1 --commission-per-lot 7 --output eurusd_report.json
 python research.py GBPUSD_M1.csv --symbol GBPUSD --pip-size 0.0001 --spread-pips 1.0 --slippage-pips 0.2 --commission-per-lot 7 --output gbpusd_report.json
 ```
 
