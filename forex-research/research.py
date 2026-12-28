@@ -31,7 +31,14 @@ def load_m1(path: str) -> pd.DataFrame:
         "low": pd.to_numeric(df[cols["low"]], errors="coerce"),
         "close": pd.to_numeric(df[cols["close"]], errors="coerce"),
     })
-    out.index = pd.to_datetime(df[cols["timestamp"]], utc=True, errors="coerce")
+    raw_time = df[cols["timestamp"]]
+    numeric_time = pd.to_numeric(raw_time, errors="coerce")
+    if numeric_time.notna().all():
+        # Dukascopy CSV timestamps are Unix epoch milliseconds.
+        unit = "ms" if numeric_time.abs().median() > 10**11 else "s"
+        out.index = pd.to_datetime(numeric_time, unit=unit, utc=True, errors="coerce")
+    else:
+        out.index = pd.to_datetime(raw_time, utc=True, errors="coerce")
     if "spread" in cols:
         out["spread"] = pd.to_numeric(df[cols["spread"]], errors="coerce")
     out = out[~out.index.isna()].dropna(subset=["open", "high", "low", "close"])
