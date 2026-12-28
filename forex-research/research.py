@@ -192,7 +192,7 @@ def identify_signal(row: pd.Series, prev: pd.Series, tolerance: float) -> tuple[
     return None
 
 
-def backtest(features: pd.DataFrame, args: argparse.Namespace) -> list[dict]:
+def backtest(features: pd.DataFrame, args: argparse.Namespace, start_after: pd.Timestamp | None = None) -> list[dict]:
     trades: list[dict] = []
     i = 205
     while i < len(features) - 2:
