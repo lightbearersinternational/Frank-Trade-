@@ -1,0 +1,59 @@
+name: Run Frank Forex historical research
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Start date (UTC), YYYY-MM-DD"
+        required: true
+        default: "2025-01-01"
+      end_date:
+        description: "End date (UTC), YYYY-MM-DD"
+        required: true
+        default: "2026-12-28"
+
+permissions:
+  contents: read
+
+jobs:
+  historical-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: forex-research
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Download EUR/USD bid and ask M1 candles
+        run: |
+          npx --yes dukascopy-node -i eurusd -from "${{ inputs.start_date }}" -to "${{ inputs.end_date }}" -t m1 -f csv -p bid
+          npx --yes dukascopy-node -i eurusd -from "${{ inputs.start_date }}" -to "${{ inputs.end_date }}" -t m1 -f csv -p ask
+      - name: Download GBP/USD bid and ask M1 candles
+        run: |
+          npx --yes dukascopy-node -i gbpusd -from "${{ inputs.start_date }}" -to "${{ inputs.end_date }}" -t m1 -f csv -p bid
+          npx --yes dukascopy-node -i gbpusd -from "${{ inputs.start_date }}" -to "${{ inputs.end_date }}" -t m1 -f csv -p ask
+      - name: Prepare matched bid/ask CSVs
+        run: |
+          python prepare_dukascopy.py --bid "download/eurusd-m1-bid-${{ inputs.start_date }}-${{ inputs.end_date }}.csv" --ask "download/eurusd-m1-ask-${{ inputs.start_date }}-${{ inputs.end_date }}.csv" --output eurusd_m1.csv
+          python prepare_dukascopy.py --bid "download/gbpusd-m1-bid-${{ inputs.start_date }}-${{ inputs.end_date }}.csv" --ask "download/gbpusd-m1-ask-${{ inputs.start_date }}-${{ inputs.end_date }}.csv" --output gbpusd_m1.csv
+      - name: Run EUR/USD historical screening
+        run: python research.py eurusd_m1.csv --symbol EURUSD --timestamp-mode open --pip-size 0.0001 --spread-pips 1.0 --slippage-pips 0.2 --commission-per-lot 7 --output eurusd_report.json
+      - name: Run GBP/USD historical screening
+        run: python research.py gbpusd_m1.csv --symbol GBPUSD --timestamp-mode open --pip-size 0.0001 --spread-pips 1.2 --slippage-pips 0.2 --commission-per-lot 7 --output gbpusd_report.json
+      - name: Upload research reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: frank-forex-scalper-research-${{ inputs.start_date }}-${{ inputs.end_date }}
+          path: |
+            forex-research/eurusd_report.json
+            forex-research/gbpusd_report.json
+          if-no-files-found: error
+          retention-days: 30
