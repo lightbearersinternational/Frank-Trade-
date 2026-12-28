@@ -197,6 +197,9 @@ def backtest(features: pd.DataFrame, args: argparse.Namespace, start_after: pd.T
     i = 205
     while i < len(features) - 2:
         row = features.iloc[i]
+        if start_after is not None and features.index[i] < start_after:
+            i += 1
+            continue
         prev = features.iloc[i - 1]
         if row["session"] is None or pd.isna(row["atr"]) or not bool(row["volatility_ok"]):
             i += 1
@@ -330,7 +333,11 @@ def main() -> None:
 
     m1 = load_m1(args.csv)
     features = build_features(m1, args.timestamp_mode)
-    trades = backtest(features, args)
+    split_index = int(len(features) * 0.70)
+    development_features = features.iloc[:split_index]
+    development_trades = backtest(development_features, args)
+    oos_trades = backtest(features, args, start_after=features.index[split_index]) if split_index < len(features) else []
+    trades = development_trades + oos_trades
     report = {
         "system": "Frank Forex Scalper V1",
         "mode": "historical_research_only_no_orders",
@@ -350,8 +357,13 @@ def main() -> None:
             "commission_round_turn_usd_per_lot": args.commission_per_lot,
             "pip_value_usd_per_lot": args.pip_value_per_lot,
         },
+        "chronological_split": "First 70% development sample; final 30% untouched out-of-sample sample. This script does not optimize parameters.",
         "overall": summarize(trades),
-        "by_session_and_setup": grouped_reports(trades),
+        "development_sample": summarize(development_trades),
+        "development_by_session_and_setup": grouped_reports(development_trades),
+        "out_of_sample": summarize(oos_trades),
+        "out_of_sample_by_session_and_setup": grouped_reports(oos_trades),
+        "validation_status": "INSUFFICIENT_OOS_SAMPLE" if len(oos_trades) < 100 else "REQUIRES_MANUAL_REVIEW",
         "trades": trades,
         "limitations": [
             "Historical research only; no broker connection or orders.",
