@@ -190,7 +190,8 @@ function makeFiveMinuteTradeRow(t){
  const time=t.opened_at?new Date(t.opened_at).toLocaleString():"Time unavailable";
  const cls=state==="WON"?"win":state==="LOST"?"loss":"open";
  const market=escapeHtml(t.symbol||"Synthetic market");
- const direction=escapeHtml(t.contract_type||"");
+ const rawDirection=String(t.contract_type||"").toUpperCase();
+ const direction=escapeHtml(({HIGHER:"Higher",LOWER:"Lower",CALL:"Rise",PUT:"Fall"}[rawDirection]||rawDirection||"Unknown"));
  const contract=escapeHtml(t.deriv_contract_id||"Pending");
  const duration=Number(t.duration_seconds||300);
  const expiry=t.opened_at?new Date(t.opened_at).getTime()+duration*1000:Date.now();
